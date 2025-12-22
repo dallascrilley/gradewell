@@ -41,7 +41,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Remove slowMo overhead (~15-20s savings)
 - [x] **Phase 2: Polling** - Reduce polling intervals 500ms → 100ms
-- [ ] **Phase 3: Delays** - Replace fixed delays with condition-based waits
+- [x] **Phase 3: Delays** - Replace fixed delays with condition-based waits
 - [ ] **Phase 4: Validation** - Test stability with 3+ consecutive runs
 
 ## Phase Details
@@ -93,5 +93,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Foundation | 1/1 | Complete | 2025-12-22 |
 | 2. Polling | 1/1 | Complete | 2025-12-22 |
-| 3. Delays | 0/3 | Not started | - |
+| 3. Delays | 3/3 | Complete | 2025-12-22 |
 | 4. Validation | 0/1 | Not started | - |

@@ -726,8 +726,18 @@ export class WorkbenchPage {
       await page.click(`::-p-xpath(${dropdownXPath})`);
     }
 
-    // Wait for dropdown to open
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    // Wait for dropdown menu to be visible
+    await page.waitForFunction(
+      () => {
+        const menu = document.querySelector('[role="menu"], [data-radix-menu-content], .dropdown-menu');
+        if (!menu) return false;
+        const style = getComputedStyle(menu);
+        return style.visibility !== 'hidden' && style.display !== 'none';
+      },
+      { polling: 100, timeout: 2000 }
+    ).catch(() => {
+      // Dropdown might use different selectors - continue anyway
+    });
 
     // Select the version
     const versionItemSelector = SELECTORS.versionMenuItem(version);
@@ -784,7 +794,8 @@ export class WorkbenchPage {
       const checkbox2 = await page.$(SELECTORS.versionCheckbox(version2));
 
       if (checkbox1) await checkbox1.click();
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+      // Brief pause for click to register
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 50)));
       if (checkbox2) await checkbox2.click();
 
       // Wait for comparison to render
@@ -793,8 +804,18 @@ export class WorkbenchPage {
       // Version selection might work differently
     }
 
-    // Extra wait for rendering
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+    // Wait for comparison content to render
+    await page.waitForFunction(
+      () => {
+        const comparisonView = document.querySelector('[data-testid="comparison-view"], .comparison-container');
+        if (!comparisonView) return false;
+        // Check if content has loaded (not just container)
+        return comparisonView.textContent && comparisonView.textContent.length > 50;
+      },
+      { polling: 100, timeout: 5000 }
+    ).catch(() => {
+      // Comparison might not render - continue to screenshot anyway
+    });
 
     // Take screenshot
     const screenshotPath = await this.browserManager.screenshot(`comparison-v${version1}-v${version2}`);

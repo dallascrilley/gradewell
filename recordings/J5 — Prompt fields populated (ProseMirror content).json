@@ -1,0 +1,287 @@
+{
+    "title": "J5 — Prompt fields populated (ProseMirror content)",
+    "steps": [
+        {
+            "type": "setViewport",
+            "width": 1920,
+            "height": 791,
+            "deviceScaleFactor": 1,
+            "isMobile": false,
+            "hasTouch": false,
+            "isLandscape": false
+        },
+        {
+            "type": "navigate",
+            "url": "https://console.anthropic.com/workbench/69ec14fc-3b6b-4d73-85c2-2300716ad1aa",
+            "assertedEvents": [
+                {
+                    "type": "navigation",
+                    "url": "https://console.anthropic.com/workbench/69ec14fc-3b6b-4d73-85c2-2300716ad1aa",
+                    "title": "Claude Developer Platform"
+                }
+            ]
+        },
+        {
+            "type": "keyDown",
+            "target": "main",
+            "key": "Meta"
+        },
+        {
+            "type": "keyUp",
+            "key": "Meta",
+            "target": "main",
+            "assertedEvents": [
+                {
+                    "type": "navigation",
+                    "url": "",
+                    "title": "Claude Developer Platform"
+                }
+            ]
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "div.overflow-x-visible > div.relative div.min-w-0"
+                ],
+                [
+                    "xpath///*[@data-testid=\"structured-composer-container\"]/div[2]/div[1]/div/div/div[1]/div[2]"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative div.min-w-0"
+                ],
+                [
+                    "text/Define a role,"
+                ]
+            ],
+            "offsetY": 13.5,
+            "offsetX": 130.90625
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "aria/Click to open system prompt",
+                    "aria/[role=\"paragraph\"]"
+                ],
+                [
+                    "div.overflow-x-visible > div.relative p"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div/p"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative p"
+                ]
+            ],
+            "offsetY": 9.5,
+            "offsetX": 228
+        },
+        {
+            "type": "keyDown",
+            "target": "main",
+            "key": "Shift"
+        },
+        {
+            "type": "keyUp",
+            "key": "Shift",
+            "target": "main"
+        },
+        {
+            "type": "change",
+            "value": "You are a helpful AI",
+            "selectors": [
+                [
+                    "aria/Click to open system prompt",
+                    "aria/[role=\"textbox\"]"
+                ],
+                [
+                    "div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "keyUp",
+            "key": "i",
+            "target": "main"
+        },
+        {
+            "type": "change",
+            "value": "You are a helpful AI ",
+            "selectors": [
+                [
+                    "aria/Click to open system prompt",
+                    "aria/[role=\"textbox\"]"
+                ],
+                [
+                    "div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "keyDown",
+            "target": "main",
+            "key": "Shift"
+        },
+        {
+            "type": "keyUp",
+            "key": "Shift",
+            "target": "main"
+        },
+        {
+            "type": "change",
+            "value": "You are a helpful AI assistant. T",
+            "selectors": [
+                [
+                    "aria/Click to open system prompt",
+                    "aria/[role=\"textbox\"]"
+                ],
+                [
+                    "div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "keyUp",
+            "key": "t",
+            "target": "main"
+        },
+        {
+            "type": "change",
+            "value": "You are a helpful AI assistant. This is your system prompt.",
+            "selectors": [
+                [
+                    "aria/Click to open system prompt",
+                    "aria/[role=\"textbox\"]"
+                ],
+                [
+                    "div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.relative [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "[data-testid='menu-sidebar'] > div.bottom-0 > div.flex > div.flex button"
+                ],
+                [
+                    "xpath///*[@data-testid=\"menu-sidebar\"]/div[2]/div[2]/div[1]/div/div/button"
+                ],
+                [
+                    "pierce/[data-testid='menu-sidebar'] > div.bottom-0 > div.flex > div.flex button"
+                ]
+            ],
+            "offsetY": 6.361663818359375,
+            "offsetX": 16.361663818359375
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "div.overflow-x-visible > div.border-0\\.5 p:nth-of-type(1)"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div/p[1]"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.border-0\\.5 p:nth-of-type(1)"
+                ],
+                [
+                    "text/You will be outputting"
+                ]
+            ],
+            "offsetY": 13.5,
+            "offsetX": 162
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "p:nth-of-type(5)"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div/p[5]"
+                ],
+                [
+                    "pierce/p:nth-of-type(5)"
+                ],
+                [
+                    "text/Provide your"
+                ]
+            ],
+            "offsetY": 14.5,
+            "offsetX": 294
+        },
+        {
+            "type": "change",
+            "value": "You will be outputting a simple greeting message.Please output the text \"Hello, world!\" exactly as written, including the comma and exclamation mark.Provide your output inside <answer> tags. T",
+            "selectors": [
+                [
+                    "div.overflow-x-visible > div.border-0\\.5 [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.border-0\\.5 [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "keyUp",
+            "key": "t",
+            "target": "main"
+        },
+        {
+            "type": "change",
+            "value": "You will be outputting a simple greeting message.Please output the text \"Hello, world!\" exactly as written, including the comma and exclamation mark.Provide your output inside <answer> tags. This is your message field.",
+            "selectors": [
+                [
+                    "div.overflow-x-visible > div.border-0\\.5 [data-testid='editor'] > div"
+                ],
+                [
+                    "xpath///*[@data-testid=\"editor\"]/div"
+                ],
+                [
+                    "pierce/div.overflow-x-visible > div.border-0\\.5 [data-testid='editor'] > div"
+                ]
+            ],
+            "target": "main"
+        }
+    ]
+}

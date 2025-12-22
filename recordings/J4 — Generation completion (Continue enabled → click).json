@@ -1,0 +1,185 @@
+{
+    "title": "J4 — Generation completion (Continue enabled → click)",
+    "steps": [
+        {
+            "type": "setViewport",
+            "width": 1920,
+            "height": 677,
+            "deviceScaleFactor": 1,
+            "isMobile": false,
+            "hasTouch": false,
+            "isLandscape": false
+        },
+        {
+            "type": "navigate",
+            "url": "https://www.google.com/",
+            "assertedEvents": [
+                {
+                    "type": "navigation",
+                    "url": "https://www.google.com/",
+                    "title": "Google"
+                }
+            ]
+        },
+        {
+            "type": "navigate",
+            "url": "https://console.anthropic.com/workbench/69ec14fc-3b6b-4d73-85c2-2300716ad1aa",
+            "assertedEvents": [
+                {
+                    "type": "navigation",
+                    "url": "https://console.anthropic.com/workbench/69ec14fc-3b6b-4d73-85c2-2300716ad1aa",
+                    "title": ""
+                }
+            ]
+        },
+        {
+            "type": "click",
+            "target": "chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/inline/notification/notification.html?notificationId=18pnbmw&language=en&maxNotificationHeight=613",
+            "selectors": [
+                [
+                    "aria/Sign in using Google: dallas@dallascrilley.com",
+                    "aria/[role=\"generic\"]"
+                ],
+                [
+                    "li > ul span"
+                ],
+                [
+                    "xpath///*[@id=\"root\"]/div[1]/div[2]/div/div/div[1]/div/div/ul/li/ul/li/div/button/span"
+                ],
+                [
+                    "pierce/li > ul span"
+                ]
+            ],
+            "offsetY": 10.09375,
+            "offsetX": 5.4375
+        },
+        {
+            "type": "click",
+            "target": "https://accounts.google.com/signin/oauth/id?authuser=0&part=AJi8hANLq3iuPUJKeGMFiFKwhCK6YgAbK7P43-uUE1jfA4lRrewwLuLSXHopl4EXRIKMJNl_l7-9708Zkv2OABDL_Os4wo4abYBBQ8V9b6SWSjJKAVuzaEHdqVUUVcXYaicstWxQYfJrvoUkLLtNS1Mwz94wo9qOZVo4O8we8O7LZdAcV3a2M1e2afSHkc4K8rLa2Pso7qdRMQUx8g_YvlspMS7iKepksc9aHG9PBpZzFQdodqnGhkJvepfQJpw0pJ4sT9BLNL1YceD4HQKK_0hlpemglySpjTYUW1UsJ4_uuiy0tHPH-R_7NFuAjLM9_2PviYNlhKnE8D3zAeSfKgFgGF1MZOlmH0S-Ypm-Sjegmi9Hym0sssygt8Jqt7eOLeRUreVGC0gsHIvwhpPMjlWJ-eYFeddpIy_Iahh5Rqfn9YU4SEk9weq5hakvVfW8FjGjLWuzggL3mkVun0mQbDi-IPRzp0soALxNwrfMbXI4aBuxiy72fsP_RkRmaxl6PwQCmkTrmgh8ZS4AKl3qftCgNnakv18Vm_v8tIy-pWBA7sp-CKfWdvOFxrt5PjyDaGLVKsDTR5qxwqxYMiU0c1oGL8dONYglq6n72WwVeeFDAZJoVCDDvSw7kDyqo0JA_aw3kGdBI3Nfz48UE97fbonA-R2L8jjSFT4UQxM6O0BuibIOOSgHACjkl4GvH0JoMcxQJkrhFiR9LmYVx7XwfI_zu1skUXQNgL-MpDCdJiY8weecGt-NORvmrhmGWU9JLhkNR1r0Q-kV864Bqsu6r2VYr8SIsMjUwiKMJMwRiphWN0KyPRySWvvjx2xgBqFDKbFht9lzwBgp5_vnFgEimcwpHsXiAqJ99pKVLB182rY32RaOdliALGmx-VFjwoD_WfGohdCEOMaBFbzkTMAUZ6wRbp03fmA3nBVi1IkM5Vis83H4gPClTAYvtohfulkWczhBn4G6Bxmhd52529IX3jpxOR-ueXmEMs6TfORTamgazfdoPDmK6M0&flowName=GeneralOAuthFlow&as=S219770614%3A1766406680072745&client_id=1062961139910-l2m55cb9h51u5cuc9c56eb3fevouidh9.apps.googleusercontent.com&rapt=AEjHL4PwoiU6G3IJwp4bwXdpdbbTUes6BhPb7kK91lzaJuOnV6KChihQj0Ht48p2Y9L3tPIeD8VQp3aZYSfgH9LM2Joa51On6SXYdzAsCh6Z2ZbcTQtuHyY&requestPath=%2Fsignin%2Foauth%2Fconsent",
+            "selectors": [
+                [
+                    "div.JYXaTc > div > div > div:nth-of-type(2) div.VfPpkd-RLmnJb"
+                ],
+                [
+                    "xpath///*[@id=\"yDmH0d\"]/c-wiz/main/div[3]/div/div/div[2]/div/div/button/div[3]"
+                ],
+                [
+                    "pierce/div.JYXaTc > div > div > div:nth-of-type(2) div.VfPpkd-RLmnJb"
+                ]
+            ],
+            "offsetY": 11,
+            "offsetX": 102.5
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "aria/Generate Prompt"
+                ],
+                [
+                    "div.border-0\\.5 > div > div:nth-of-type(1) button"
+                ],
+                [
+                    "xpath///*[@data-testid=\"structured-composer-container\"]/div[2]/div[2]/div/div[1]/div[2]/div/div/div/div[1]/button"
+                ],
+                [
+                    "pierce/div.border-0\\.5 > div > div:nth-of-type(1) button"
+                ],
+                [
+                    "text/Generate Prompt"
+                ]
+            ],
+            "offsetY": 10.260009765625,
+            "offsetX": 65.9623031616211
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "aria/Describe your task..."
+                ],
+                [
+                    "#\\33 "
+                ],
+                [
+                    "xpath///*[@id=\"3\"]"
+                ],
+                [
+                    "pierce/#\\33 "
+                ]
+            ],
+            "offsetY": 56.5,
+            "offsetX": 48
+        },
+        {
+            "type": "change",
+            "value": "Hello, world!",
+            "selectors": [
+                [
+                    "aria/Describe your task..."
+                ],
+                [
+                    "#\\33 "
+                ],
+                [
+                    "xpath///*[@id=\"3\"]"
+                ],
+                [
+                    "pierce/#\\33 "
+                ]
+            ],
+            "target": "main"
+        },
+        {
+            "type": "keyUp",
+            "key": "1",
+            "target": "main"
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "aria/Generate"
+                ],
+                [
+                    "form:nth-of-type(1) > div.flex > div > button"
+                ],
+                [
+                    "xpath///*[@id=\"radix-_r_2a_\"]/div/div[2]/form[1]/div[5]/div/button"
+                ],
+                [
+                    "pierce/form:nth-of-type(1) > div.flex > div > button"
+                ]
+            ],
+            "offsetY": 24.230010986328125,
+            "offsetX": 44.44622802734375,
+            "duration": 427.39999997615814
+        },
+        {
+            "type": "click",
+            "target": "main",
+            "selectors": [
+                [
+                    "aria/Continue"
+                ],
+                [
+                    "form:nth-of-type(3) button.transition-transform"
+                ],
+                [
+                    "xpath///*[@id=\"radix-_r_2a_\"]/div/div[2]/form[3]/div[4]/button[2]"
+                ],
+                [
+                    "pierce/form:nth-of-type(3) button.transition-transform"
+                ],
+                [
+                    "text/Continue"
+                ]
+            ],
+            "offsetY": 23.72998046875,
+            "offsetX": 37.5333251953125
+        }
+    ]
+}

@@ -419,16 +419,21 @@ export class WorkbenchPage {
 
   /**
    * Export results as CSV.
-   * Sets up Chrome DevTools Protocol to capture the download and wait for it.
+   * Uses browser-level CDP session to properly capture download.
    */
   async exportResultsCsv(): Promise<string> {
     const page = await this.getPage();
+    const browser = this.browserManager.getBrowser();
 
-    // Set up CDP session to configure downloads
-    const client = await page.createCDPSession();
+    if (!browser) {
+      throw new Error("Browser not available for download");
+    }
+
+    // Create CDP session from browser target for proper download handling
+    const client = await browser.target().createCDPSession();
     const downloadPath = process.cwd();
 
-    // Enable download events and set download path
+    // Enable download events and set download path using browser-level command
     await client.send("Browser.setDownloadBehavior", {
       behavior: "allowAndName",
       downloadPath,
@@ -455,8 +460,8 @@ export class WorkbenchPage {
     // Click the export button - this triggers a browser download
     await page.click(`::-p-xpath(${exportXPath})`);
 
-    // Wait for download to complete (up to 10 seconds)
-    const maxWait = 10000;
+    // Wait for download to complete (up to 15 seconds)
+    const maxWait = 15000;
     const startTime = Date.now();
     while (!downloadComplete && Date.now() - startTime < maxWait) {
       await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));

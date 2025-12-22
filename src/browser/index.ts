@@ -115,6 +115,13 @@ export class BrowserManager {
   }
 
   /**
+   * Get the current browser instance.
+   */
+  getBrowser(): Browser | null {
+    return this.browser;
+  }
+
+  /**
    * Save current session cookies.
    */
   async saveSession(): Promise<void> {

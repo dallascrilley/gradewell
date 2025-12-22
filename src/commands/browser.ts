@@ -364,5 +364,130 @@ export function createBrowserCommand(): Command {
       }
     });
 
+  cmd
+    .command("e2e")
+    .description("Run end-to-end smoke test of Workbench automation flow")
+    .option("--headless", "Start in headless mode (falls back to headed if login needed)", true)
+    .option("-c, --count <number>", "Number of test cases to generate", "1")
+    .option("-d, --description <text>", "Prompt description", "A helpful assistant that answers questions concisely")
+    .option("-o, --output <path>", "CSV output path", "debug/workbench-e2e.csv")
+    .action(async (opts: {
+      headless: boolean;
+      count: string;
+      description: string;
+      output: string;
+    }) => {
+      const { writeFile, mkdir } = await import("fs/promises");
+      const { dirname } = await import("path");
+
+      const count = parseInt(opts.count, 10);
+      if (isNaN(count) || count < 1 || count > 100) {
+        console.error("--count must be a positive integer between 1 and 100");
+        process.exit(1);
+      }
+
+      let browserManager = createBrowserManager({ headless: opts.headless });
+      let workbench = createWorkbenchPage(browserManager);
+
+      try {
+        console.log("Starting E2E smoke test...");
+        console.log(`  Headless: ${opts.headless}`);
+        console.log(`  Test cases: ${count}`);
+        console.log(`  Output: ${opts.output}`);
+
+        // Step 1: Launch browser and check login status
+        console.log("\n[1/6] Checking login status...");
+        await browserManager.launch();
+        const authManager = createAuthManager(browserManager);
+        const status = await authManager.getStatus();
+
+        // Step 2: Handle session relaunch if not logged in
+        if (!status.loggedIn) {
+          console.log("  Session invalid, switching to headed mode for login...");
+          await browserManager.close();
+
+          browserManager = createBrowserManager({ headless: false });
+          workbench = createWorkbenchPage(browserManager);
+
+          const loginAuthManager = createAuthManager(browserManager);
+          const loginSuccess = await loginAuthManager.login();
+          if (!loginSuccess) {
+            await browserManager.screenshot("e2e-login-failed");
+            console.error("Login failed or timed out. Screenshot saved.");
+            process.exit(1);
+          }
+          console.log("  Login successful, continuing...");
+        } else {
+          console.log("  Session valid, continuing...");
+        }
+
+        // Step 3: Navigate to Workbench
+        console.log("\n[2/6] Navigating to Workbench...");
+        await workbench.navigateToWorkbench();
+        await workbench.navigateToEvaluate();
+
+        // Step 4: Generate prompt
+        console.log("\n[3/6] Generating prompt...");
+        const generated = await workbench.generatePrompt(opts.description);
+
+        // Assertion: prompt fields are non-empty
+        if (!generated.systemPrompt || generated.systemPrompt.trim() === "") {
+          throw new Error("Assertion failed: systemPrompt is empty");
+        }
+        if (!generated.userMessage || generated.userMessage.trim() === "") {
+          throw new Error("Assertion failed: userMessage is empty");
+        }
+        console.log("  System prompt: " + generated.systemPrompt.slice(0, 50) + "...");
+        console.log("  User message: " + generated.userMessage.slice(0, 50) + "...");
+
+        // Step 5: Generate test cases
+        console.log(`\n[4/6] Generating ${count} test case(s)...`);
+        for (let i = 0; i < count; i++) {
+          await workbench.generateTestCase();
+          console.log(`  Generated ${i + 1}/${count}`);
+        }
+
+        // Step 6: Run evaluation
+        console.log("\n[5/6] Running evaluation...");
+        const results = await workbench.runEval();
+
+        // Assertion: at least one completed
+        if (results.completed < 1) {
+          throw new Error(`Assertion failed: expected completed >= 1, got ${results.completed}`);
+        }
+        console.log(`  Completed: ${results.completed}/${results.total}`);
+
+        // Step 7: Export CSV
+        console.log("\n[6/6] Exporting results...");
+        const csv = await workbench.exportResultsCsv();
+
+        // Assertion: CSV is non-empty
+        if (!csv || csv.trim() === "") {
+          throw new Error("Assertion failed: exported CSV is empty");
+        }
+
+        // Write CSV to output path
+        await mkdir(dirname(opts.output), { recursive: true });
+        await writeFile(opts.output, csv, "utf-8");
+        console.log(`  Exported to: ${opts.output}`);
+        console.log(`  CSV size: ${csv.length} bytes`);
+
+        // Success summary
+        console.log("\n✓ E2E smoke test passed!");
+        console.log(`  Prompt generated: ✓`);
+        console.log(`  Test cases: ${count}`);
+        console.log(`  Eval completed: ${results.completed}/${results.total}`);
+        console.log(`  CSV exported: ${opts.output}`);
+
+      } catch (error) {
+        await browserManager.screenshot("e2e-error");
+        console.error(`\n✗ E2E smoke test failed: ${(error as Error).message}`);
+        console.error("Debug artifacts saved to debug/");
+        process.exit(1);
+      } finally {
+        await browserManager.close();
+      }
+    });
+
   return cmd;
 }

@@ -103,8 +103,19 @@ export class WorkbenchPage {
       // Timeout is acceptable - page might already be loaded or stuck
     });
 
-    // Additional delay for any final rendering
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+    // Wait for page to be interactive (no loading spinners, key elements stable)
+    await page.waitForFunction(
+      () => {
+        // Check no loading indicators are present
+        const noSpinners = !document.querySelector('[data-loading="true"], .loading, [aria-busy="true"]');
+        // Check tab bar is fully rendered
+        const tabBar = document.querySelector('[role="tablist"]');
+        return noSpinners && tabBar;
+      },
+      { polling: 100, timeout: 5000 }
+    ).catch(() => {
+      // Timeout acceptable - page might be ready without these indicators
+    });
   }
 
   /**

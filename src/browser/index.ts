@@ -40,14 +40,18 @@ export class BrowserManager {
       return this.page;
     }
 
+    // Build browser args - sandbox is enabled by default for security
+    const args = ["--disable-blink-features=AutomationControlled"];
+
+    // Allow opt-in to disable sandbox via env var (for Docker/CI environments)
+    if (process.env["WORKBENCH_BROWSER_NO_SANDBOX"] === "1") {
+      args.push("--no-sandbox", "--disable-setuid-sandbox");
+    }
+
     this.browser = await puppeteer.launch({
       headless: this.config.headless,
       slowMo: this.config.slowMo,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-blink-features=AutomationControlled",
-      ],
+      args,
     });
 
     this.page = await this.browser.newPage();
@@ -73,9 +77,13 @@ export class BrowserManager {
   async saveSession(): Promise<void> {
     if (!this.page) return;
 
-    await fs.mkdir(SESSION_DIR, { recursive: true });
+    // Create session directory with restrictive permissions (user-only)
+    await fs.mkdir(SESSION_DIR, { recursive: true, mode: 0o700 });
     const cookies = await this.page.cookies();
-    await fs.writeFile(COOKIES_FILE, JSON.stringify(cookies, null, 2));
+    // Write cookies file with restrictive permissions (user read/write only)
+    await fs.writeFile(COOKIES_FILE, JSON.stringify(cookies, null, 2), {
+      mode: 0o600,
+    });
   }
 
   /**

@@ -5,6 +5,8 @@
 > [Read the technical report](https://alignment.anthropic.com/2025/bloom-auto-evals/)
 > [Access Bloom on GitHub](https://github.com/safety-research/bloom)
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 Bloom is an open source agentic framework for generating behavioral evaluations of frontier AI models. It takes a researcher-specified behavior and quantifies its frequency and severity across automatically generated scenarios. Bloom's evaluations correlate strongly with hand-labeled judgments and reliably separate baseline models from intentionally misaligned ones.
 
 ## The problem

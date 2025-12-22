@@ -3,6 +3,8 @@
 > Source: https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk
 > Published: Sep 29, 2025
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 The Claude Agent SDK is a collection of tools that helps developers build powerful agents on top of Claude Code. This article shares how to get started and best practices from Anthropic's deployments.
 
 ## Giving Claude a computer

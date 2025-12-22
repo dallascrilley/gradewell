@@ -13,86 +13,87 @@ pnpm build
 ## CLI Usage
 
 All commands support `--json` for machine-readable output.
+Installed binary name: `eval-cli`. For local development, run via `pnpm dev -- <command>` or `pnpm start -- <command>`.
 
 ### Prompts
 
 ```bash
 # Create a prompt with variables (use {{variable}} syntax)
-workbench-eval prompt create \
+eval-cli prompt create \
   -n "Customer Support" \
   -s "You are a helpful customer support agent for {{company}}." \
   -m "Customer: {{question}}"
 
 # List all prompts
-workbench-eval prompt list
+eval-cli prompt list
 
 # Show prompt details
-workbench-eval prompt show <prompt-id>
+eval-cli prompt show <prompt-id>
 
 # Update prompt (auto-increments version)
-workbench-eval prompt update <prompt-id> -s "New system prompt"
+eval-cli prompt update <prompt-id> -s "New system prompt"
 
 # Delete prompt
-workbench-eval prompt delete <prompt-id>
+eval-cli prompt delete <prompt-id>
 ```
 
 ### Test Cases
 
 ```bash
 # Generate test cases with Claude
-workbench-eval testcase generate \
+eval-cli testcase generate \
   -p <prompt-id> \
   -d "Generate edge cases for customer complaints" \
   -c 10 \
   -s "Customer Support Eval"
 
 # Add test cases from JSON file
-workbench-eval testcase add -s <suite-id> -f testcases.json
+eval-cli testcase add -s <suite-id> -f testcases.json
 
 # List test cases in a suite
-workbench-eval testcase list -s <suite-id>
+eval-cli testcase list -s <suite-id>
 
 # Remove a test case
-workbench-eval testcase remove -s <suite-id> -t <testcase-id>
+eval-cli testcase remove -s <suite-id> -t <testcase-id>
 ```
 
 ### Evaluations
 
 ```bash
 # Create an eval suite
-workbench-eval eval create \
+eval-cli eval create \
   -p <prompt-id> \
   -n "My Eval Suite" \
   --grading llm \
   --rubric "Evaluate for helpfulness and accuracy"
 
 # Run an evaluation
-workbench-eval eval run <suite-id>
+eval-cli eval run <suite-id>
 
 # Run with specific model
-workbench-eval eval run <suite-id> --model claude-3-5-haiku-20241022
+eval-cli eval run <suite-id> --model claude-3-5-haiku-20241022
 
 # Compare results across prompt versions
-workbench-eval eval compare <suite-id> -v 1,2,3
+eval-cli eval compare <suite-id> -v 1,2,3
 
 # List all eval suites
-workbench-eval eval list
+eval-cli eval list
 
 # Show suite details
-workbench-eval eval show <suite-id>
+eval-cli eval show <suite-id>
 ```
 
 ### Results
 
 ```bash
 # List all results for a suite
-workbench-eval results list -s <suite-id>
+eval-cli results list -s <suite-id>
 
 # Show detailed result
-workbench-eval results show <result-id> -s <suite-id>
+eval-cli results show <result-id> -s <suite-id>
 
 # Export results as CSV
-workbench-eval results export -s <suite-id> -o results.csv
+eval-cli results export -s <suite-id> -o results.csv
 ```
 
 ### Browser Automation (Workbench UI)
@@ -101,33 +102,33 @@ Browser commands automate the Workbench UI for features not available via API.
 
 ```bash
 # Log in to Anthropic Console (opens browser for manual login)
-workbench-eval browser login
+eval-cli browser login
 
 # Check login status
-workbench-eval browser status
+eval-cli browser status
 
 # Generate a prompt using Workbench's Claude-powered generator
-workbench-eval browser generate-prompt \
+eval-cli browser generate-prompt \
   -d "Create a customer support prompt for handling refund requests" \
   -n "Refund Handler"
 
 # Sync local test cases to Workbench
-workbench-eval browser sync-eval -s <suite-id>
+eval-cli browser sync-eval -s <suite-id>
 
 # Run evaluation in Workbench UI
-workbench-eval browser run-eval -s <suite-id>
+eval-cli browser run-eval -s <suite-id>
 
 # Generate test cases using Workbench
-workbench-eval browser generate-testcases -s <suite-id> -c 10
+eval-cli browser generate-testcases -s <suite-id> -c 10
 
 # Export results from Workbench
-workbench-eval browser export -o results.csv
+eval-cli browser export -o results.csv
 
 # Compare prompt versions in Workbench
-workbench-eval browser compare -v 1,2,3
+eval-cli browser compare -v 1,2,3
 
 # Log out and clear session
-workbench-eval browser logout
+eval-cli browser logout
 ```
 
 ## Test Case JSON Format

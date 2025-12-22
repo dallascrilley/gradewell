@@ -2,6 +2,8 @@
 
 > Source: https://platform.claude.com/docs/en/test-and-evaluate/eval-tool
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 The Claude Console features an **Evaluation tool** that allows you to test your prompts under various scenarios.
 
 ## Accessing the Evaluate Feature

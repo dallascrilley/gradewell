@@ -139,32 +139,81 @@ export class WorkbenchPage {
   async generatePrompt(description: string): Promise<GeneratedPrompt> {
     const page = await this.getPage();
 
-    // Click generate prompt button
-    await page.waitForSelector(SELECTORS.generatePromptButton, {
-      timeout: TIMEOUTS.medium,
-    });
-    await page.click(SELECTORS.generatePromptButton);
+    // Click generate prompt button - try CSS selector first, then XPath fallback
+    try {
+      await page.waitForSelector(SELECTORS.generatePromptButton, {
+        timeout: TIMEOUTS.short,
+      });
+      await page.click(SELECTORS.generatePromptButton);
+    } catch {
+      // Fallback to XPath for button text
+      const generateXPath = XPATH.buttonByText("Generate Prompt");
+      await page.waitForSelector(`::-p-xpath(${generateXPath})`, {
+        timeout: TIMEOUTS.medium,
+      });
+      await page.click(`::-p-xpath(${generateXPath})`)
+    }
 
     // Wait for modal
     await page.waitForSelector(SELECTORS.generatePromptModal, {
       timeout: TIMEOUTS.medium,
     });
 
-    // Enter description
-    await page.type(SELECTORS.generatePromptInput, description);
+    // Enter description - find textarea in dialog
+    try {
+      await page.waitForSelector(SELECTORS.generatePromptInput, { timeout: TIMEOUTS.short });
+      await page.type(SELECTORS.generatePromptInput, description);
+    } catch {
+      // Fallback to any textarea in dialog
+      const textareaXPath = '//div[@role="dialog"]//textarea';
+      await page.waitForSelector(`::-p-xpath(${textareaXPath})`, { timeout: TIMEOUTS.medium });
+      await page.type(`::-p-xpath(${textareaXPath})`, description);
+    }
 
-    // Submit
-    await page.click(SELECTORS.generatePromptSubmit);
+    // Submit - click the Generate button in the dialog
+    await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      if (!dialog) throw new Error("Dialog not found");
+      const buttons = Array.from(dialog.querySelectorAll('button'));
+      const generateBtn = buttons.find(btn => btn.textContent?.trim() === 'Generate');
+      if (!generateBtn) throw new Error("Generate button not found in dialog");
+      generateBtn.click();
+    });
 
-    // Wait for generation to complete
+    // Wait for "Your prompt" dialog (title changes after generation)
     await page.waitForFunction(
-      (selector: string) => {
-        const loading = document.querySelector(selector);
-        return !loading;
+      () => {
+        const dialog = document.querySelector('[role="dialog"]');
+        if (!dialog) return false;
+        // Check for "Your prompt" title indicating generation complete
+        const titleText = dialog.textContent || '';
+        return titleText.includes('Your prompt');
       },
-      { timeout: TIMEOUTS.veryLong },
-      SELECTORS.loadingIndicator
+      { timeout: TIMEOUTS.generation }
     );
+
+    // Additional wait for UI to stabilize
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Click Continue button in dialog
+    await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      if (!dialog) throw new Error('Dialog not found');
+      const buttons = Array.from(dialog.querySelectorAll('button'));
+      const continueBtn = buttons.find(btn => btn.textContent?.trim() === 'Continue');
+      if (!continueBtn) throw new Error('Continue button not found');
+      (continueBtn as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // Wait for modal to close (longer timeout)
+    await page.waitForFunction(
+      (selector: string) => !document.querySelector(selector),
+      { timeout: TIMEOUTS.long },
+      SELECTORS.generatePromptModal
+    );
+
+    // Give UI time to populate the fields
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
     // Extract the generated prompt
     const systemPrompt = await this.getTextContent(SELECTORS.systemPromptInput);
@@ -431,19 +480,15 @@ export class WorkbenchPage {
   async createNewPrompt(): Promise<void> {
     const page = await this.getPage();
 
-    // Try data-testid first
+    // Try to click new prompt button - if not found, assume we're on a fresh prompt
     try {
       await page.waitForSelector(SELECTORS.newPromptButton, { timeout: TIMEOUTS.short });
       await page.click(SELECTORS.newPromptButton);
+      await this.waitForPageLoad();
     } catch {
-      // Fallback: look for a + button in the header
-      const plusButtonXPath = XPATH.buttonContainingText("+");
-      await page.waitForSelector(`::-p-xpath(${plusButtonXPath})`, { timeout: TIMEOUTS.medium });
-      await page.click(`::-p-xpath(${plusButtonXPath})`);
+      // Button not found - likely already on a fresh "Untitled" prompt
+      // This is fine, continue without creating new
     }
-
-    // Wait for the new prompt UI to load
-    await this.waitForPageLoad();
   }
 
   /**

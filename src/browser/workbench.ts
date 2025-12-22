@@ -524,30 +524,45 @@ export class WorkbenchPage {
 
   /**
    * Create a new version of the current prompt.
-   * Returns the new version number.
+   * Returns the new version number, or null if versioning is unavailable.
    */
-  async createPromptVersion(): Promise<number> {
+  async createPromptVersion(): Promise<number | null> {
     const page = await this.getPage();
 
     // Get current version first
     const currentVersion = await this.getCurrentVersion();
 
-    // Try to click create version button
+    // Try to click create version button with multiple fallbacks
+    let versionButtonClicked = false;
+
     try {
       await page.waitForSelector(SELECTORS.createVersionButton, { timeout: TIMEOUTS.short });
       await page.click(SELECTORS.createVersionButton);
+      versionButtonClicked = true;
     } catch {
       // Fallback to XPath
       const createVersionXPath = XPATH.createVersionButton;
       try {
         await page.waitForSelector(`::-p-xpath(${createVersionXPath})`, { timeout: TIMEOUTS.medium });
         await page.click(`::-p-xpath(${createVersionXPath})`);
+        versionButtonClicked = true;
       } catch {
         // Try looking for "Save as new version" or similar text
         const saveAsNewXPath = XPATH.buttonContainingText("version");
-        await page.waitForSelector(`::-p-xpath(${saveAsNewXPath})`, { timeout: TIMEOUTS.short });
-        await page.click(`::-p-xpath(${saveAsNewXPath})`);
+        try {
+          await page.waitForSelector(`::-p-xpath(${saveAsNewXPath})`, { timeout: TIMEOUTS.short });
+          await page.click(`::-p-xpath(${saveAsNewXPath})`);
+          versionButtonClicked = true;
+        } catch {
+          // All fallbacks failed - versioning unavailable
+          console.warn('Could not find create version button - versioning unavailable');
+          return null;
+        }
       }
+    }
+
+    if (!versionButtonClicked) {
+      return null;
     }
 
     // Wait for version to be created

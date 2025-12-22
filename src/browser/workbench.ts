@@ -309,7 +309,14 @@ export class WorkbenchPage {
   async generateTestCase(): Promise<TestCaseRow> {
     const page = await this.getPage();
 
-    await page.click(SELECTORS.generateTestCaseButton);
+    try {
+      await page.waitForSelector(SELECTORS.generateTestCaseButton, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.generateTestCaseButton);
+    } catch {
+      const generateXPath = XPATH.generateTestCaseButton;
+      await page.waitForSelector(`::-p-xpath(${generateXPath})`, { timeout: TIMEOUTS.medium });
+      await page.click(`::-p-xpath(${generateXPath})`);
+    }
 
     // Wait for generation
     await page.waitForFunction(

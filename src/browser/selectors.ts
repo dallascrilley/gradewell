@@ -113,6 +113,8 @@ export const XPATH = {
   // Versioning XPath fallbacks
   createVersionButton: '//button[contains(text(), "Create Version") or contains(text(), "New Version") or contains(@aria-label, "version")]',
   versionDropdownTrigger: '//button[contains(@aria-label, "version") or contains(@class, "version")]',
+  // Evaluate tab controls
+  generateTestCaseButton: '//button[normalize-space()="Generate Test Case"]',
 } as const;
 
 /**

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SELECTORS } from "./selectors.js";
+import { SELECTORS, XPATH } from "./selectors.js";
 
 test("userMessageInput includes ProseMirror contenteditable selector", () => {
   assert.match(SELECTORS.userMessageInput, /user-message-0/);
@@ -10,4 +10,8 @@ test("userMessageInput includes ProseMirror contenteditable selector", () => {
 
 test("systemPromptInput includes ProseMirror editor selector", () => {
   assert.match(SELECTORS.systemPromptInput, /data-testid=['"]editor['"]/);
+});
+
+test("generateTestCaseButton has an XPath fallback by text", () => {
+  assert.match(XPATH.generateTestCaseButton, /Generate Test Case/);
 });

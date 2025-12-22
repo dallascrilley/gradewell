@@ -434,8 +434,8 @@ export class WorkbenchPage {
     // Click the export button - this triggers a browser download
     await page.click(`::-p-xpath(${exportXPath})`);
 
-    // Wait a moment for the download to trigger
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
+    // Wait for the download to trigger and start (browser downloads need time)
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 3000)));
 
     // Try to extract CSV content from any modal that might appear
     const csv = await page.evaluate(() => {

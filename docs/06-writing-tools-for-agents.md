@@ -3,6 +3,8 @@
 > Source: https://www.anthropic.com/engineering/writing-tools-for-agents
 > Published: 2025
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 The Model Context Protocol (MCP) can empower LLM agents with potentially hundreds of tools. This post describes effective techniques for improving tool performance in agentic AI systems.
 
 ## What is a tool?

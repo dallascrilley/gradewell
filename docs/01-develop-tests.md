@@ -2,6 +2,8 @@
 
 > Source: https://platform.claude.com/docs/en/test-and-evaluate/develop-tests
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 After defining your success criteria, the next step is designing evaluations to measure LLM performance against those criteria. This is a vital part of the prompt engineering cycle.
 
 This guide focuses on how to develop your test cases.

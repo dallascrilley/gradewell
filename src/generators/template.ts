@@ -96,7 +96,7 @@ export function exportTestCasesToCsv(testCases: TestCase[]): string {
   const headers = ["id", ...sortedVarNames, "expectedOutput", "gradingCriteria"];
   const rows = testCases.map((tc) => {
     const values = [
-      tc.id,
+      escapeCSV(tc.id),
       ...sortedVarNames.map((v) => escapeCSV(tc.variables[v] ?? "")),
       escapeCSV(tc.expectedOutput ?? ""),
       escapeCSV(tc.gradingCriteria ?? ""),
@@ -107,9 +107,27 @@ export function exportTestCasesToCsv(testCases: TestCase[]): string {
   return [headers.join(","), ...rows].join("\n");
 }
 
+/**
+ * Escape a value for CSV, with formula injection protection.
+ */
 function escapeCSV(value: string): string {
-  if (value.includes(",") || value.includes('"') || value.includes("\n")) {
-    return `"${value.replace(/"/g, '""')}"`;
+  let escaped = value;
+
+  // Mitigate formula injection: prefix dangerous characters
+  const trimmed = escaped.trim();
+  if (/^[=+\-@\t\r]/.test(trimmed)) {
+    escaped = "'" + escaped;
   }
-  return value;
+
+  // Quote if contains special chars (comma, quote, newline, carriage return)
+  if (
+    escaped.includes(",") ||
+    escaped.includes('"') ||
+    escaped.includes("\n") ||
+    escaped.includes("\r")
+  ) {
+    return `"${escaped.replace(/"/g, '""')}"`;
+  }
+
+  return escaped;
 }

@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { listResults, getResult, resultsToCSV } from "../storage/results.js";
+import { listResults, getResultById, resultsToCSV } from "../storage/results.js";
 import { getSuite } from "../storage/suites.js";
 
 export function createResultsCommand(): Command {
@@ -54,7 +54,7 @@ export function createResultsCommand(): Command {
       json?: boolean;
     }) => {
       try {
-        const result = await getResult(opts.suiteId, id);
+        const result = await getResultById(opts.suiteId, id);
         if (!result) {
           console.error(`Result not found: ${id}`);
           process.exit(1);

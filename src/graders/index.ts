@@ -90,16 +90,23 @@ async function gradeComposite(
     passed = results.some((r) => r.passed);
   }
 
-  // Calculate weighted average score
+  // Calculate weighted average score, preserving original indices
   let score: number | undefined;
-  const scoredResults = results.filter((r) => r.score !== undefined);
-  if (scoredResults.length > 0) {
-    const totalWeight = weights.slice(0, scoredResults.length).reduce((a, b) => a + b, 0);
+  const scoredResultsWithIndices = results
+    .map((r, i) => ({ result: r, originalIndex: i }))
+    .filter(({ result }) => result.score !== undefined);
+
+  if (scoredResultsWithIndices.length > 0) {
+    const totalWeight = scoredResultsWithIndices.reduce(
+      (sum, { originalIndex }) => sum + (weights[originalIndex] ?? 1),
+      0
+    );
     score =
-      scoredResults.reduce((sum, r, i) => {
-        const weight = weights[i] ?? 1;
-        return sum + (r.score ?? 0) * weight;
-      }, 0) / totalWeight;
+      scoredResultsWithIndices.reduce(
+        (sum, { result, originalIndex }) =>
+          sum + (result.score ?? 0) * (weights[originalIndex] ?? 1),
+        0
+      ) / totalWeight;
   }
 
   // Combine reasoning

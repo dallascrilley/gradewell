@@ -38,14 +38,20 @@ export function createTestCaseCommand(): Command {
         const config = getApiConfig();
         const client = createClient(config);
 
+        const count = parseInt(opts.count, 10);
+        if (isNaN(count) || count < 1 || count > 1000) {
+          console.error("--count must be a positive integer between 1 and 1000");
+          process.exit(1);
+        }
+
         if (!opts.json) {
-          console.log(`Generating ${opts.count} test cases for prompt: ${prompt.name}...`);
+          console.log(`Generating ${count} test cases for prompt: ${prompt.name}...`);
         }
 
         const testCases = await generateTestCases(client, {
           prompt,
           description: opts.description,
-          count: parseInt(opts.count, 10),
+          count,
           includeEdgeCases: opts.edgeCases,
         });
 

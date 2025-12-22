@@ -419,11 +419,32 @@ export class WorkbenchPage {
 
   /**
    * Export results as CSV.
-   * Note: The workbench triggers a browser download, so we verify the button
-   * exists and can be clicked, then return a confirmation string.
+   * Sets up Chrome DevTools Protocol to capture the download and wait for it.
    */
   async exportResultsCsv(): Promise<string> {
     const page = await this.getPage();
+
+    // Set up CDP session to configure downloads
+    const client = await page.createCDPSession();
+    const downloadPath = process.cwd();
+
+    // Enable download events and set download path
+    await client.send("Browser.setDownloadBehavior", {
+      behavior: "allowAndName",
+      downloadPath,
+      eventsEnabled: true,
+    });
+
+    // Track download completion
+    let downloadComplete = false;
+    let downloadedFile = "";
+
+    client.on("Browser.downloadProgress", (event) => {
+      if (event.state === "completed") {
+        downloadComplete = true;
+        downloadedFile = event.guid;
+      }
+    });
 
     // Find "Export to CSV" button using XPath (no data-testid available)
     const exportXPath = XPATH.buttonByText("Export to CSV");
@@ -434,12 +455,22 @@ export class WorkbenchPage {
     // Click the export button - this triggers a browser download
     await page.click(`::-p-xpath(${exportXPath})`);
 
-    // Wait for the download to trigger and start (browser downloads need time)
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 3000)));
+    // Wait for download to complete (up to 10 seconds)
+    const maxWait = 10000;
+    const startTime = Date.now();
+    while (!downloadComplete && Date.now() - startTime < maxWait) {
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+    }
 
-    // Try to extract CSV content from any modal that might appear
+    // Detach CDP session
+    await client.detach();
+
+    if (downloadComplete) {
+      return `downloaded:${downloadedFile}`;
+    }
+
+    // Fallback: try to extract CSV content from any modal that might appear
     const csv = await page.evaluate(() => {
-      // Check if there's a modal with CSV content
       const modal = document.querySelector('[role="dialog"]');
       if (modal) {
         const pre = modal.querySelector("pre");
@@ -447,7 +478,6 @@ export class WorkbenchPage {
         const textarea = modal.querySelector("textarea");
         if (textarea) return (textarea as HTMLTextAreaElement).value;
       }
-      // Return confirmation that export was triggered
       return "export_triggered";
     });
 

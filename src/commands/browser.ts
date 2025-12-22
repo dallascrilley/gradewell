@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { createBrowserManager } from "../browser/index.js";
 import { createAuthManager } from "../browser/auth.js";
 import { createWorkbenchPage } from "../browser/workbench.js";
+import type { GeneratedPrompt } from "../browser/workbench.js";
 import { createPrompt } from "../prompts/index.js";
 import { getSuite, saveSuite } from "../storage/suites.js";
 import { nanoid } from "nanoid";
@@ -530,6 +531,43 @@ export function createBrowserCommand(): Command {
         }
       };
 
+      const startPromptGenerationHeartbeat = () => {
+        const intervalMs = 10000;
+        let active = true;
+        let inFlight = false;
+
+        const timer = setInterval(async () => {
+          if (!active || inFlight) return;
+          inFlight = true;
+          try {
+            const page = browserManager.getPage();
+            if (!page) return;
+
+            const status = await page
+              .evaluate(() => {
+                const dialog = document.querySelector('[role="dialog"]');
+                if (!dialog) return null;
+                const text = dialog.textContent ?? "";
+                return text.replace(/\s+/g, " ").trim().slice(0, 120);
+              })
+              .catch(() => null);
+
+            if (status) {
+              log("3/9", `Still generating... ${status}`);
+            } else {
+              log("3/9", "Still generating...");
+            }
+          } finally {
+            inFlight = false;
+          }
+        }, intervalMs);
+
+        return () => {
+          active = false;
+          clearInterval(timer);
+        };
+      };
+
       interface DemoResult {
         promptDescription: string;
         version1: {
@@ -619,7 +657,13 @@ export function createBrowserCommand(): Command {
 
         // ===== STEP 3: Generate Prompt (Version 1) =====
         log("3/9", "Generating prompt with Claude...");
-        const generated = await workbench.generatePrompt(opts.description);
+        const stopHeartbeat = startPromptGenerationHeartbeat();
+        let generated: GeneratedPrompt;
+        try {
+          generated = await workbench.generatePrompt(opts.description);
+        } finally {
+          stopHeartbeat();
+        }
 
         // Assertion: prompt generated
         if (!generated.systemPrompt && !generated.userMessage) {

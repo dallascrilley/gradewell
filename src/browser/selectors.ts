@@ -134,6 +134,6 @@ export const TIMEOUTS = {
   veryLong: 60000,
   login: 120000,
   // Extended timeouts for e2e demo (Claude generation can be slow)
-  generation: 90000,
+  generation: 120000,
   evaluation: 120000,
 } as const;

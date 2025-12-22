@@ -1,6 +1,7 @@
 import type { Page } from "puppeteer";
 import type { BrowserManager } from "./index.js";
 import { SELECTORS, TIMEOUTS, XPATH } from "./selectors.js";
+import { waitForCondition } from "./utils.js";
 
 export interface GeneratedPrompt {
   systemPrompt: string;
@@ -180,20 +181,27 @@ export class WorkbenchPage {
       generateBtn.click();
     });
 
-    // Wait for "Your prompt" dialog (title changes after generation)
-    await page.waitForFunction(
-      () => {
+    // Pseudocode:
+    // - wait for Continue to be enabled
+    // - click Continue
+    // - wait for modal close
+    // - wait for prompt fields to populate
+    // Wait for generation to complete (Continue button enabled)
+    await waitForCondition(
+      () => page.evaluate(() => {
         const dialog = document.querySelector('[role="dialog"]');
         if (!dialog) return false;
-        // Check for "Your prompt" title indicating generation complete
-        const titleText = dialog.textContent || '';
-        return titleText.includes('Your prompt');
-      },
-      { timeout: TIMEOUTS.generation }
+        const buttons = Array.from(dialog.querySelectorAll('button'));
+        const continueBtn = buttons.find(btn => btn.textContent?.trim() === 'Continue');
+        if (!continueBtn) return false;
+        return !(continueBtn as HTMLButtonElement).disabled;
+      }),
+      {
+        timeoutMs: TIMEOUTS.generation,
+        intervalMs: 500,
+        description: "prompt generation to complete",
+      }
     );
-
-    // Additional wait for UI to stabilize
-    await new Promise(resolve => setTimeout(resolve, 1000));
 
     // Click Continue button in dialog
     await page.evaluate(() => {
@@ -206,18 +214,34 @@ export class WorkbenchPage {
     });
 
     // Wait for modal to close (longer timeout)
-    await page.waitForFunction(
-      (selector: string) => !document.querySelector(selector),
-      { timeout: TIMEOUTS.long },
-      SELECTORS.generatePromptModal
+    await waitForCondition(
+      () => page.evaluate(
+        (selector: string) => !document.querySelector(selector),
+        SELECTORS.generatePromptModal
+      ),
+      {
+        timeoutMs: TIMEOUTS.long,
+        intervalMs: 200,
+        description: "prompt modal to close",
+      }
     );
 
-    // Give UI time to populate the fields
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // Wait for prompt fields to populate
+    const promptValues = await waitForCondition<{ systemPrompt: string; userMessage: string }>(async () => {
+      const systemPrompt = await this.getTextContent(SELECTORS.systemPromptInput);
+      const userMessage = await this.getTextContent(SELECTORS.userMessageInput);
+      if (systemPrompt.trim() || userMessage.trim()) {
+        return { systemPrompt, userMessage };
+      }
+      return false;
+    }, {
+      timeoutMs: TIMEOUTS.generation,
+      intervalMs: 500,
+      description: "generated prompt fields to populate",
+    });
 
     // Extract the generated prompt
-    const systemPrompt = await this.getTextContent(SELECTORS.systemPromptInput);
-    const userMessage = await this.getTextContent(SELECTORS.userMessageInput);
+    const { systemPrompt, userMessage } = promptValues;
 
     // Extract variables ({{variable}} syntax)
     const variablePattern = /\{\{(\w+)\}\}/g;

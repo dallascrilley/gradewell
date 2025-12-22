@@ -179,6 +179,38 @@ export async function waitForElementToDisappear(
 }
 
 /**
+ * Wait until a condition returns a truthy value.
+ */
+export async function waitForCondition<T>(
+  condition: () => T | false | null | undefined | Promise<T | false | null | undefined>,
+  options: {
+    timeoutMs?: number;
+    intervalMs?: number;
+    description?: string;
+  } = {}
+): Promise<T> {
+  // Pseudocode:
+  // - record start time
+  // - loop: evaluate condition
+  // - return the value once it is truthy
+  // - throw after timeout
+  // - sleep between polls to avoid busy waiting
+  const { timeoutMs = 5000, intervalMs = 50, description = "condition" } = options;
+  const startTime = Date.now();
+
+  while (true) {
+    const result = await condition();
+    if (result) return result;
+
+    if (Date.now() - startTime > timeoutMs) {
+      throw new Error(`Timeout waiting for ${description} after ${timeoutMs}ms`);
+    }
+
+    await sleep(intervalMs);
+  }
+}
+
+/**
  * Sleep helper.
  */
 export function sleep(ms: number): Promise<void> {

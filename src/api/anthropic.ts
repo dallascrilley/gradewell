@@ -22,9 +22,22 @@ export function getApiConfig(): ApiConfig {
     );
   }
 
+  // Validate MAX_CONCURRENT_REQUESTS
+  let maxConcurrent = 5; // default
+  const maxConcurrentRaw = process.env["MAX_CONCURRENT_REQUESTS"];
+  if (maxConcurrentRaw !== undefined) {
+    const parsed = parseInt(maxConcurrentRaw, 10);
+    if (isNaN(parsed) || parsed < 1) {
+      throw new Error(
+        "MAX_CONCURRENT_REQUESTS must be a positive integer (>= 1)"
+      );
+    }
+    maxConcurrent = parsed;
+  }
+
   return {
     apiKey,
-    maxConcurrent: parseInt(process.env["MAX_CONCURRENT_REQUESTS"] ?? "5", 10),
+    maxConcurrent,
     defaultModel: process.env["DEFAULT_MODEL"] ?? "claude-sonnet-4-20250514",
     gradingModel: process.env["GRADING_MODEL"] ?? "claude-3-5-sonnet-20241022",
   };

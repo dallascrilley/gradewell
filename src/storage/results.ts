@@ -10,12 +10,21 @@ import {
 } from "./index.js";
 
 /**
+ * Normalize a result timestamp to the on-disk filename format.
+ */
+function normalizeResultTimestamp(timestamp: string): string {
+  // Pseudocode:
+  // - Replace ":" and "." with "-" to match stored filenames.
+  return timestamp.replace(/[:.]/g, "-");
+}
+
+/**
  * Save an eval result to storage.
  */
 export async function saveResult(result: EvalResult): Promise<void> {
   // Validate before saving
   EvalResultSchema.parse(result);
-  const timestamp = result.timestamp.replace(/[:.]/g, "-");
+  const timestamp = normalizeResultTimestamp(result.timestamp);
   await writeJson(getResultPath(result.evalSuiteId, timestamp), result);
 }
 
@@ -26,10 +35,38 @@ export async function getResult(
   suiteId: string,
   timestamp: string
 ): Promise<EvalResult | null> {
-  const data = await readJson<EvalResult>(getResultPath(suiteId, timestamp));
+  const normalized = normalizeResultTimestamp(timestamp);
+  const data = await readJson<EvalResult>(getResultPath(suiteId, normalized));
   if (data) {
     return EvalResultSchema.parse(data);
   }
+  return null;
+}
+
+/**
+ * Get a specific result by suite ID and result ID.
+ * Also accepts timestamp for backwards compatibility.
+ */
+export async function getResultById(
+  suiteId: string,
+  id: string
+): Promise<EvalResult | null> {
+  // Pseudocode:
+  // - Try direct timestamp lookup (fast path).
+  // - Scan result files until ID matches.
+  const byTimestamp = await getResult(suiteId, id);
+  if (byTimestamp) {
+    return byTimestamp;
+  }
+
+  const timestamps = await listResultTimestamps(suiteId);
+  for (const ts of timestamps) {
+    const result = await getResult(suiteId, ts);
+    if (result?.id === id) {
+      return result;
+    }
+  }
+
   return null;
 }
 
@@ -97,6 +134,31 @@ export async function getResultsForComparison(
 }
 
 /**
+ * Escape a value for CSV, with formula injection protection.
+ */
+function escapeCsvCell(value: string): string {
+  let escaped = value;
+
+  // Mitigate formula injection: prefix dangerous characters
+  const trimmed = escaped.trim();
+  if (/^[=+\-@\t\r]/.test(trimmed)) {
+    escaped = "'" + escaped;
+  }
+
+  // Quote if contains special chars (comma, quote, newline, carriage return)
+  if (
+    escaped.includes(",") ||
+    escaped.includes('"') ||
+    escaped.includes("\n") ||
+    escaped.includes("\r")
+  ) {
+    return `"${escaped.replace(/"/g, '""')}"`;
+  }
+
+  return escaped;
+}
+
+/**
  * Export results to CSV format.
  */
 export function resultsToCSV(result: EvalResult): string {
@@ -113,16 +175,15 @@ export function resultsToCSV(result: EvalResult): string {
   ];
 
   const rows = result.results.map((r) => [
-    r.testCaseId,
-    String(r.passed),
-    r.score?.toString() ?? "",
-    String(r.latencyMs),
-    String(r.inputTokens),
-    String(r.outputTokens),
-    r.costUsd.toFixed(6),
-    r.error ?? "",
-    // Escape output for CSV
-    `"${r.output.replace(/"/g, '""')}"`,
+    escapeCsvCell(r.testCaseId),
+    escapeCsvCell(String(r.passed)),
+    escapeCsvCell(r.score?.toString() ?? ""),
+    escapeCsvCell(String(r.latencyMs)),
+    escapeCsvCell(String(r.inputTokens)),
+    escapeCsvCell(String(r.outputTokens)),
+    escapeCsvCell(r.costUsd.toFixed(6)),
+    escapeCsvCell(r.error ?? ""),
+    escapeCsvCell(r.output),
   ]);
 
   return [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");

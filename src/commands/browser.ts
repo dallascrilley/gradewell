@@ -320,6 +320,10 @@ export function createBrowserCommand(): Command {
         await workbench.navigateToEvaluate();
 
         const count = parseInt(opts.count, 10);
+        if (isNaN(count) || count < 1 || count > 1000) {
+          console.error("--count must be a positive integer between 1 and 1000");
+          process.exit(1);
+        }
         const newTestCases: TestCase[] = [];
 
         if (!opts.json) {

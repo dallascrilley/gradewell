@@ -399,8 +399,28 @@ export class WorkbenchPage {
       // Timeout is okay - evaluation might have completed quickly
     });
 
-    // Additional wait for the output to appear
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 2000)));
+    // Wait for output cells to have content (not just row existence)
+    await page.waitForFunction(
+      () => {
+        const rows = document.querySelectorAll('tr[data-testid="test-case-row"], table tbody tr');
+        if (rows.length === 0) return false;
+        // Check if at least one row has output content
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row) continue;
+          const cells = row.querySelectorAll('td');
+          for (let j = 0; j < cells.length; j++) {
+            const cell = cells[j];
+            if (!cell) continue;
+            if ((cell.textContent?.length ?? 0) > 20) return true;
+          }
+        }
+        return false;
+      },
+      { polling: 100, timeout: 10000 }
+    ).catch(() => {
+      // Timeout acceptable - output might be minimal or evaluation fast
+    });
 
     // Collect results from rows - simplified to just count rows with content
     const testCases: EvalRunResult["testCases"] = [];
@@ -498,8 +518,9 @@ export class WorkbenchPage {
       });
       await page.click(`::-p-xpath(${exportXPath})`);
 
-      // Give time for download to trigger
-      await new Promise((r) => setTimeout(r, 3000));
+      // Brief wait for download to trigger - downloads happen asynchronously
+      // Note: No reliable way to detect download completion in Puppeteer without CDP
+      await new Promise((r) => setTimeout(r, 500));
     } catch {
       // Ignore click errors
     }

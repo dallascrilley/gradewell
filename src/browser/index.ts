@@ -16,7 +16,7 @@ export interface BrowserConfig {
 
 const DEFAULT_CONFIG: Required<BrowserConfig> = {
   headless: false,
-  slowMo: 50,
+  slowMo: 0,
   timeout: 30000,
   debugDir: "./debug",
 };

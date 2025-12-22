@@ -419,17 +419,90 @@ export class WorkbenchPage {
 
   /**
    * Export results as CSV.
-   * Clicks export button and waits for download to complete.
+   * Extracts table data directly from the DOM and formats as CSV.
    */
   async exportResultsCsv(): Promise<string> {
     const page = await this.getPage();
+
+    // Extract data directly from the evaluate table
+    const csvData = await page.evaluate(() => {
+      const rows: string[][] = [];
+
+      // Get all table rows (tbody tr)
+      const tableRows = document.querySelectorAll("table tbody tr");
+      if (tableRows.length === 0) {
+        return null;
+      }
+
+      // Build header from first row structure
+      // Typically: row number, variable columns, model output columns
+      const headers: string[] = [];
+      const firstRow = tableRows[0];
+      if (firstRow) {
+        const cells = firstRow.querySelectorAll("td");
+        cells.forEach((cell, i) => {
+          if (i === 0) {
+            headers.push("row");
+          } else {
+            // Try to get column header from data attributes or class
+            const varInput = cell.querySelector('[data-testid="variable-input"]');
+            if (varInput) {
+              headers.push(`variable_${i}`);
+            } else {
+              headers.push(`column_${i}`);
+            }
+          }
+        });
+      }
+
+      // Extract data from each row
+      tableRows.forEach((row) => {
+        const rowData: string[] = [];
+        const cells = row.querySelectorAll("td");
+
+        cells.forEach((cell) => {
+          // Get text content, handling nested elements
+          const input = cell.querySelector("input, textarea");
+          if (input) {
+            rowData.push((input as HTMLInputElement).value || "");
+          } else {
+            // Get visible text content
+            rowData.push(cell.textContent?.trim() || "");
+          }
+        });
+
+        if (rowData.length > 0) {
+          rows.push(rowData);
+        }
+      });
+
+      if (rows.length === 0) {
+        return null;
+      }
+
+      // Build CSV string
+      const escapeField = (field: string) => {
+        if (field.includes(",") || field.includes('"') || field.includes("\n")) {
+          return `"${field.replace(/"/g, '""')}"`;
+        }
+        return field;
+      };
+
+      const csvLines = rows.map((row) => row.map(escapeField).join(","));
+      return csvLines.join("\n");
+    });
+
+    if (csvData) {
+      return csvData;
+    }
+
+    // Fallback: try clicking Export button and checking for download
     const os = await import("os");
     const fs = await import("fs/promises");
     const path = await import("path");
-
     const downloadsDir = path.join(os.homedir(), "Downloads");
 
-    // Get list of existing CSV files before clicking
+    // Get existing files
     const existingFiles = new Set<string>();
     try {
       const files = await fs.readdir(downloadsDir);
@@ -437,87 +510,33 @@ export class WorkbenchPage {
         if (f.endsWith(".csv")) existingFiles.add(f);
       }
     } catch {
-      // Ignore if can't read Downloads
+      // Ignore
     }
 
-    // Find "Export to CSV" button using XPath (no data-testid available)
+    // Click export button
     const exportXPath = XPATH.buttonByText("Export to CSV");
-    await page.waitForSelector(`::-p-xpath(${exportXPath})`, {
-      timeout: TIMEOUTS.medium,
-    });
+    try {
+      await page.waitForSelector(`::-p-xpath(${exportXPath})`, {
+        timeout: TIMEOUTS.short,
+      });
+      await page.click(`::-p-xpath(${exportXPath})`);
 
-    // Click the export button - this may trigger browser download or show modal
-    await page.click(`::-p-xpath(${exportXPath})`);
+      // Wait for download
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 3000)));
 
-    // Wait a moment for any UI response
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
-
-    // First check if a download modal appeared with CSV content
-    const modalCsv = await page.evaluate(() => {
-      const modal = document.querySelector('[role="dialog"]');
-      if (modal) {
-        // Check for pre element with CSV content
-        const pre = modal.querySelector("pre");
-        if (pre?.textContent) return pre.textContent;
-        // Check for textarea
-        const textarea = modal.querySelector("textarea") as HTMLTextAreaElement;
-        if (textarea?.value) return textarea.value;
-        // Check for any code block
-        const code = modal.querySelector("code");
-        if (code?.textContent) return code.textContent;
-      }
-      return null;
-    });
-
-    if (modalCsv) {
-      return modalCsv;
-    }
-
-    // Wait for new CSV file to appear (up to 10 seconds)
-    const maxWait = 10000;
-    const startTime = Date.now();
-    let newCsvPath = "";
-
-    while (!newCsvPath && Date.now() - startTime < maxWait) {
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
-
-      try {
-        const files = await fs.readdir(downloadsDir);
-        for (const f of files) {
-          if (f.endsWith(".csv") && !existingFiles.has(f)) {
-            // Found a new CSV file
-            newCsvPath = path.join(downloadsDir, f);
-            break;
-          }
+      // Check for new CSV file
+      const files = await fs.readdir(downloadsDir);
+      for (const f of files) {
+        if (f.endsWith(".csv") && !existingFiles.has(f)) {
+          const content = await fs.readFile(path.join(downloadsDir, f), "utf-8");
+          return content;
         }
-      } catch {
-        // Ignore read errors
       }
+    } catch {
+      // Ignore click errors
     }
 
-    if (newCsvPath) {
-      // Read and return the CSV content
-      try {
-        const content = await fs.readFile(newCsvPath, "utf-8");
-        return content;
-      } catch {
-        return `downloaded:${newCsvPath}`;
-      }
-    }
-
-    // Fallback: try to extract CSV content from any modal that might appear
-    const csv = await page.evaluate(() => {
-      const modal = document.querySelector('[role="dialog"]');
-      if (modal) {
-        const pre = modal.querySelector("pre");
-        if (pre) return pre.textContent ?? "";
-        const textarea = modal.querySelector("textarea");
-        if (textarea) return (textarea as HTMLTextAreaElement).value;
-      }
-      return "export_triggered";
-    });
-
-    return csv || "export_triggered";
+    return "export_triggered";
   }
 
   /**

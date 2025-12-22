@@ -459,15 +459,19 @@ export class WorkbenchPage {
         return null;
       }
 
-      // Build CSV string
-      const escapeField = (field: string) => {
-        if (field.includes(",") || field.includes('"') || field.includes("\n")) {
-          return `"${field.replace(/"/g, '""')}"`;
+      // Build CSV string - use simple string processing
+      const csvLines: string[] = [];
+      for (const row of rows) {
+        const escapedCells: string[] = [];
+        for (const cell of row) {
+          if (cell.includes(",") || cell.includes('"') || cell.includes("\n")) {
+            escapedCells.push('"' + cell.replace(/"/g, '""') + '"');
+          } else {
+            escapedCells.push(cell);
+          }
         }
-        return field;
-      };
-
-      const csvLines = rows.map((row) => row.map(escapeField).join(","));
+        csvLines.push(escapedCells.join(","));
+      }
       return csvLines.join("\n");
     });
 

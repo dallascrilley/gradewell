@@ -84,6 +84,7 @@ export class BrowserManager {
         headless: this.config.headless,
         slowMo: this.config.slowMo,
         args: initialArgs,
+        protocolTimeout: 300000, // 5 minutes for heavy JS pages
       });
     } catch (error) {
       if (!disableSandbox && isSandboxError(error)) {
@@ -91,6 +92,7 @@ export class BrowserManager {
           headless: this.config.headless,
           slowMo: this.config.slowMo,
           args: [...args, ...NO_SANDBOX_ARGS],
+          protocolTimeout: 300000,
         });
       } else {
         throw error;

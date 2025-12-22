@@ -47,7 +47,7 @@ export class WorkbenchPage {
    */
   async navigateToWorkbench(): Promise<void> {
     const page = await this.getPage();
-    await page.goto("https://platform.claude.com/workbench", {
+    await page.goto("https://console.anthropic.com/workbench", {
       waitUntil: "networkidle0",
     });
   }

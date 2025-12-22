@@ -424,6 +424,39 @@ export function createBrowserCommand(): Command {
         // Step 3: Navigate to Workbench
         console.log("\n[2/6] Navigating to Workbench...");
         await workbench.navigateToWorkbench();
+
+        // Check for Cloudflare challenge or login redirect (bot detection)
+        let currentPage = browserManager.getPage();
+        if (currentPage) {
+          const pageContent = await currentPage.content();
+          const currentUrl = currentPage.url();
+          const isCloudflareChallenge = pageContent.includes("Verify you are human") ||
+            pageContent.includes("cloudflare") ||
+            pageContent.includes("Just a moment");
+          const isLoginRedirect = currentUrl.includes("/login");
+
+          if ((isCloudflareChallenge || isLoginRedirect) && opts.headless) {
+            console.log("  Bot detection or auth issue, switching to headed mode for login...");
+            await browserManager.close();
+
+            browserManager = createBrowserManager({ headless: false });
+            workbench = createWorkbenchPage(browserManager);
+
+            // Do full login flow in headed mode
+            const cfAuthManager = createAuthManager(browserManager);
+            const loginSuccess = await cfAuthManager.login();
+            if (!loginSuccess) {
+              await browserManager.screenshot("e2e-cloudflare-login-failed");
+              console.error("Login failed after Cloudflare challenge. Screenshot saved.");
+              process.exit(1);
+            }
+            console.log("  Login successful after headed mode switch...");
+
+            // Navigate to workbench after login
+            await workbench.navigateToWorkbench();
+          }
+        }
+
         await workbench.navigateToEvaluate();
 
         // Step 4: Generate prompt
@@ -472,12 +505,16 @@ export function createBrowserCommand(): Command {
         console.log(`  Exported to: ${opts.output}`);
         console.log(`  CSV size: ${csv.length} bytes`);
 
+        // Save session cookies for future runs
+        await browserManager.saveSession();
+
         // Success summary
         console.log("\n✓ E2E smoke test passed!");
         console.log(`  Prompt generated: ✓`);
         console.log(`  Test cases: ${count}`);
         console.log(`  Eval completed: ${results.completed}/${results.total}`);
         console.log(`  CSV exported: ${opts.output}`);
+        console.log(`  Session saved: ✓`);
 
       } catch (error) {
         await browserManager.screenshot("e2e-error");

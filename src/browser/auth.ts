@@ -1,7 +1,7 @@
 import type { Page } from "puppeteer";
 import type { BrowserManager } from "./index.js";
 
-const WORKBENCH_URL = "https://platform.claude.com/workbench";
+const WORKBENCH_URL = "https://console.anthropic.com/workbench";
 const LOGIN_URL = "https://console.anthropic.com/login";
 
 /**

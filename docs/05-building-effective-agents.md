@@ -3,6 +3,8 @@
 > Source: https://www.anthropic.com/research/building-effective-agents
 > Published: Dec 19, 2024
 
+> Reference snapshot (2025-12-22): This file mirrors the linked source and may drift over time. Verify against the source for updates.
+
 Over the past year, Anthropic has worked with dozens of teams building LLM agents across industries. Consistently, the most successful implementations use simple, composable patterns rather than complex frameworks.
 
 ## What are agents?

@@ -51,15 +51,23 @@ export async function getResultById(
   suiteId: string,
   id: string
 ): Promise<EvalResult | null> {
-  // First, try to find by ID in all results
-  const results = await listResults(suiteId);
-  const byId = results.find((r) => r.id === id);
-  if (byId) {
-    return byId;
+  // Pseudocode:
+  // - Try direct timestamp lookup (fast path).
+  // - Scan result files until ID matches.
+  const byTimestamp = await getResult(suiteId, id);
+  if (byTimestamp) {
+    return byTimestamp;
   }
 
-  // Fallback: try as timestamp for backwards compatibility
-  return getResult(suiteId, id);
+  const timestamps = await listResultTimestamps(suiteId);
+  for (const ts of timestamps) {
+    const result = await getResult(suiteId, ts);
+    if (result?.id === id) {
+      return result;
+    }
+  }
+
+  return null;
 }
 
 /**

@@ -446,8 +446,32 @@ export class WorkbenchPage {
       timeout: TIMEOUTS.medium,
     });
 
-    // Click the export button - this triggers a browser download
+    // Click the export button - this may trigger browser download or show modal
     await page.click(`::-p-xpath(${exportXPath})`);
+
+    // Wait a moment for any UI response
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
+
+    // First check if a download modal appeared with CSV content
+    const modalCsv = await page.evaluate(() => {
+      const modal = document.querySelector('[role="dialog"]');
+      if (modal) {
+        // Check for pre element with CSV content
+        const pre = modal.querySelector("pre");
+        if (pre?.textContent) return pre.textContent;
+        // Check for textarea
+        const textarea = modal.querySelector("textarea") as HTMLTextAreaElement;
+        if (textarea?.value) return textarea.value;
+        // Check for any code block
+        const code = modal.querySelector("code");
+        if (code?.textContent) return code.textContent;
+      }
+      return null;
+    });
+
+    if (modalCsv) {
+      return modalCsv;
+    }
 
     // Wait for new CSV file to appear (up to 10 seconds)
     const maxWait = 10000;

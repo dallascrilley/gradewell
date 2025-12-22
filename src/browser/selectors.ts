@@ -13,7 +13,7 @@
 export const SELECTORS = {
   // Main navigation
   workbench: '[data-testid="workbench"]',
-  evaluateTab: '[data-testid="evaluate-tab"], [role="tab"]',
+  evaluateTab: 'button[aria-label="Evaluate"], [data-testid="evaluate-tab"], [role="tab"]',
 
   // Prompt editor
   promptEditor: '[data-testid="prompt-editor"]',
@@ -37,7 +37,7 @@ export const SELECTORS = {
   evaluateSection: '[data-testid="evaluate-section"]',
   addRowButton: '[data-testid="add-row-button"]',
   generateTestCaseButton: '[data-testid="generate-test-case"]',
-  testCaseRow: '[data-testid="test-case-row"], tr[data-row-id]',
+  testCaseRow: '[data-testid="test-case-row"], tr[data-row-id], table tbody tr',
   variableInput: '[data-testid="variable-input"], input[data-variable]',
 
   // Variable cells (by variable name pattern)
@@ -53,7 +53,7 @@ export const SELECTORS = {
   gradeSelector: '[data-testid="grade-selector"], select[aria-label*="grade"]',
   gradeOption: (score: number) => `option[value="${score}"]`,
 
-  // Export/Import
+  // Export/Import - Export to CSV button has no data-testid, use XPath via XPATH.buttonByText
   exportButton: '[data-testid="export-button"]',
   importButton: '[data-testid="import-button"]',
   downloadCsvButton: '[data-testid="download-csv"], a[href*=".csv"]',

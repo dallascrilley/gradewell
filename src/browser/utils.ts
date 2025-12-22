@@ -156,6 +156,18 @@ export async function getText(page: Page, selector: string): Promise<string> {
 }
 
 /**
+ * Return the first non-empty value from a list of strings.
+ */
+export function selectFirstNonEmptyValue(values: string[]): string {
+  for (const value of values) {
+    if (value.trim().length > 0) {
+      return value;
+    }
+  }
+  return "";
+}
+
+/**
  * Check if element exists.
  */
 export async function elementExists(page: Page, selector: string): Promise<boolean> {

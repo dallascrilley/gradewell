@@ -1,7 +1,7 @@
 import type { Page } from "puppeteer";
 import type { BrowserManager } from "./index.js";
 import { SELECTORS, TIMEOUTS, XPATH } from "./selectors.js";
-import { waitForCondition } from "./utils.js";
+import { selectFirstNonEmptyValue, waitForCondition } from "./utils.js";
 
 export interface GeneratedPrompt {
   systemPrompt: string;
@@ -729,14 +729,17 @@ export class WorkbenchPage {
    */
   private async getTextContent(selector: string): Promise<string> {
     const page = await this.getPage();
-    const element = await page.$(selector);
-    if (!element) return "";
+    const values = await page.evaluate((selectorText: string) => {
+      const nodes = Array.from(document.querySelectorAll(selectorText));
+      return nodes.map((node) => {
+        if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
+          return node.value;
+        }
+        return node.textContent ?? "";
+      });
+    }, selector);
 
-    const tagName = await element.evaluate((el) => el.tagName.toLowerCase());
-    if (tagName === "input" || tagName === "textarea") {
-      return element.evaluate((el) => (el as HTMLInputElement).value);
-    }
-    return element.evaluate((el) => el.textContent ?? "");
+    return selectFirstNonEmptyValue(values);
   }
 
   /**

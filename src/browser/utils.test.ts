@@ -92,3 +92,40 @@ test("waitForCondition treats 0 as a valid result", async () => {
   assert.equal(result, 0);
   assert.ok(attempts >= 2);
 });
+
+test("selectFirstNonEmptyValue returns the first non-empty value", async () => {
+  // Pseudocode:
+  // - load utils module
+  // - assert selectFirstNonEmptyValue exists
+  // - pass empty/whitespace values followed by a real value
+  // - expect the first non-empty value to be returned
+  const utils = await import("./utils.js");
+  const selectFirstNonEmptyValue = utils.selectFirstNonEmptyValue as (values: string[]) => string;
+
+  assert.equal(
+    typeof selectFirstNonEmptyValue,
+    "function",
+    "selectFirstNonEmptyValue not implemented"
+  );
+
+  const result = selectFirstNonEmptyValue(["", "   ", "\n", "ready", "later"]);
+  assert.equal(result, "ready");
+});
+
+test("selectFirstNonEmptyValue returns empty string when nothing matches", async () => {
+  // Pseudocode:
+  // - load utils module
+  // - call selectFirstNonEmptyValue with only empty values
+  // - expect empty string
+  const utils = await import("./utils.js");
+  const selectFirstNonEmptyValue = utils.selectFirstNonEmptyValue as (values: string[]) => string;
+
+  assert.equal(
+    typeof selectFirstNonEmptyValue,
+    "function",
+    "selectFirstNonEmptyValue not implemented"
+  );
+
+  const result = selectFirstNonEmptyValue(["", "   "]);
+  assert.equal(result, "");
+});

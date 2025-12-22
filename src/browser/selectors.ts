@@ -17,8 +17,8 @@ export const SELECTORS = {
 
   // Prompt editor
   promptEditor: '[data-testid="prompt-editor"]',
-  systemPromptInput: '[data-testid="system-prompt-input"], textarea[placeholder*="system"]',
-  userMessageInput: '[data-testid="user-message-input"], textarea[placeholder*="user"]',
+  systemPromptInput: '[data-testid="system-prompt-input"], textarea[placeholder*="system"], div.overflow-x-visible > div.relative [data-testid="editor"] > div[contenteditable="true"]',
+  userMessageInput: '[data-testid="user-message-input"], textarea[placeholder*="user"], [data-testid="user-message-0"] [data-testid="editor"] > div[contenteditable="true"], div.overflow-x-visible > div.border-0\\.5 [data-testid="editor"] > div[contenteditable="true"]',
   modelSelector: '[data-testid="model-selector"], [aria-label*="model"]',
 
   // Generate Prompt feature

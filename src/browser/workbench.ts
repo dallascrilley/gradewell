@@ -434,27 +434,6 @@ export class WorkbenchPage {
         return null;
       }
 
-      // Build header from first row structure
-      // Typically: row number, variable columns, model output columns
-      const headers: string[] = [];
-      const firstRow = tableRows[0];
-      if (firstRow) {
-        const cells = firstRow.querySelectorAll("td");
-        cells.forEach((cell, i) => {
-          if (i === 0) {
-            headers.push("row");
-          } else {
-            // Try to get column header from data attributes or class
-            const varInput = cell.querySelector('[data-testid="variable-input"]');
-            if (varInput) {
-              headers.push(`variable_${i}`);
-            } else {
-              headers.push(`column_${i}`);
-            }
-          }
-        });
-      }
-
       // Extract data from each row
       tableRows.forEach((row) => {
         const rowData: string[] = [];
@@ -496,24 +475,7 @@ export class WorkbenchPage {
       return csvData;
     }
 
-    // Fallback: try clicking Export button and checking for download
-    const os = await import("os");
-    const fs = await import("fs/promises");
-    const path = await import("path");
-    const downloadsDir = path.join(os.homedir(), "Downloads");
-
-    // Get existing files
-    const existingFiles = new Set<string>();
-    try {
-      const files = await fs.readdir(downloadsDir);
-      for (const f of files) {
-        if (f.endsWith(".csv")) existingFiles.add(f);
-      }
-    } catch {
-      // Ignore
-    }
-
-    // Click export button
+    // Fallback: click the export button and wait
     const exportXPath = XPATH.buttonByText("Export to CSV");
     try {
       await page.waitForSelector(`::-p-xpath(${exportXPath})`, {
@@ -521,17 +483,8 @@ export class WorkbenchPage {
       });
       await page.click(`::-p-xpath(${exportXPath})`);
 
-      // Wait for download
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 3000)));
-
-      // Check for new CSV file
-      const files = await fs.readdir(downloadsDir);
-      for (const f of files) {
-        if (f.endsWith(".csv") && !existingFiles.has(f)) {
-          const content = await fs.readFile(path.join(downloadsDir, f), "utf-8");
-          return content;
-        }
-      }
+      // Give time for download to trigger
+      await new Promise((r) => setTimeout(r, 3000));
     } catch {
       // Ignore click errors
     }

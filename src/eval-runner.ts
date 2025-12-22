@@ -15,6 +15,26 @@ import {
   executePrompt,
 } from "./api/anthropic.js";
 
+/**
+ * Queue for serializing save operations to prevent race conditions.
+ */
+class SaveQueue {
+  private queue: Promise<void> = Promise.resolve();
+
+  /**
+   * Enqueue a save operation to run after previous operations complete.
+   */
+  enqueue(fn: () => Promise<void>): Promise<void> {
+    // Pseudocode:
+    // 1) Wait for prior queue to settle (ignore errors).
+    // 2) Run this operation once.
+    // 3) Keep the queue alive for future operations.
+    const run = this.queue.catch(() => undefined).then(fn);
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+}
+
 export interface RunEvalOptions {
   suiteId: string;
   model?: string;
@@ -50,6 +70,7 @@ export async function runEval(options: RunEvalOptions): Promise<EvalResult> {
   const client = providedClient ?? createClient(config);
   const model = overrideModel ?? prompt.model ?? config.defaultModel;
   const rateLimiter = new RateLimiter(config.maxConcurrent);
+  const saveQueue = new SaveQueue();
 
   // Initialize result
   const evalResult: EvalResult = {
@@ -104,9 +125,9 @@ export async function runEval(options: RunEvalOptions): Promise<EvalResult> {
         onProgress(evalResult.results.length, suite.testCases.length, result);
       }
 
-      // Save partial results
+      // Save partial results (serialized to prevent race conditions)
       if (savePartialResults) {
-        await saveResult(evalResult);
+        await saveQueue.enqueue(() => saveResult(evalResult));
       }
 
       return result;

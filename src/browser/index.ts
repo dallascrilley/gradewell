@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 
 const SESSION_DIR = path.join(homedir(), ".claude-eval-session");
 const COOKIES_FILE = path.join(SESSION_DIR, "cookies.json");
+const NO_SANDBOX_ARGS = ["--no-sandbox", "--disable-setuid-sandbox"];
 
 export interface BrowserConfig {
   headless?: boolean;
@@ -19,6 +20,36 @@ const DEFAULT_CONFIG: Required<BrowserConfig> = {
   timeout: 30000,
   debugDir: "./debug",
 };
+
+function shouldDisableSandboxFromEnv(): boolean {
+  return process.env["WORKBENCH_BROWSER_NO_SANDBOX"] === "1";
+}
+
+function shouldDisableSandboxForEnvironment(): boolean {
+  if (shouldDisableSandboxFromEnv()) {
+    return true;
+  }
+
+  if (typeof process.getuid === "function" && process.getuid() === 0) {
+    return true;
+  }
+
+  const ci = process.env["CI"];
+  return ci === "1" || ci === "true";
+}
+
+function isSandboxError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+  return (
+    message.includes("no usable sandbox") ||
+    message.includes("running as root") ||
+    message.includes("--no-sandbox")
+  );
+}
 
 /**
  * Browser manager for Workbench automation.
@@ -42,17 +73,26 @@ export class BrowserManager {
 
     // Build browser args - sandbox is enabled by default for security
     const args = ["--disable-blink-features=AutomationControlled"];
+    const disableSandbox = shouldDisableSandboxForEnvironment();
+    const initialArgs = disableSandbox ? [...args, ...NO_SANDBOX_ARGS] : args;
 
-    // Allow opt-in to disable sandbox via env var (for Docker/CI environments)
-    if (process.env["WORKBENCH_BROWSER_NO_SANDBOX"] === "1") {
-      args.push("--no-sandbox", "--disable-setuid-sandbox");
+    try {
+      this.browser = await puppeteer.launch({
+        headless: this.config.headless,
+        slowMo: this.config.slowMo,
+        args: initialArgs,
+      });
+    } catch (error) {
+      if (!disableSandbox && isSandboxError(error)) {
+        this.browser = await puppeteer.launch({
+          headless: this.config.headless,
+          slowMo: this.config.slowMo,
+          args: [...args, ...NO_SANDBOX_ARGS],
+        });
+      } else {
+        throw error;
+      }
     }
-
-    this.browser = await puppeteer.launch({
-      headless: this.config.headless,
-      slowMo: this.config.slowMo,
-      args,
-    });
 
     this.page = await this.browser.newPage();
     await this.page.setViewport({ width: 1280, height: 800 });
@@ -79,11 +119,26 @@ export class BrowserManager {
 
     // Create session directory with restrictive permissions (user-only)
     await fs.mkdir(SESSION_DIR, { recursive: true, mode: 0o700 });
+
+    // Best-effort harden directory permissions (fixes existing dirs from older versions)
+    try {
+      await fs.chmod(SESSION_DIR, 0o700);
+    } catch {
+      // Ignore if chmod fails (e.g., not owner)
+    }
+
     const cookies = await this.page.cookies();
     // Write cookies file with restrictive permissions (user read/write only)
     await fs.writeFile(COOKIES_FILE, JSON.stringify(cookies, null, 2), {
       mode: 0o600,
     });
+
+    // Best-effort harden file permissions (fixes existing files from older versions)
+    try {
+      await fs.chmod(COOKIES_FILE, 0o600);
+    } catch {
+      // Ignore if chmod fails
+    }
   }
 
   /**

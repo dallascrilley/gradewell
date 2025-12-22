@@ -33,6 +33,13 @@ class SaveQueue {
     this.queue = run.catch(() => undefined);
     return run;
   }
+
+  /**
+   * Wait for all queued operations to complete.
+   */
+  drain(): Promise<void> {
+    return this.queue;
+  }
 }
 
 export interface RunEvalOptions {
@@ -125,9 +132,9 @@ export async function runEval(options: RunEvalOptions): Promise<EvalResult> {
         onProgress(evalResult.results.length, suite.testCases.length, result);
       }
 
-      // Save partial results (serialized to prevent race conditions)
+      // Save partial results (fire-and-forget, serialized to prevent race conditions)
       if (savePartialResults) {
-        await saveQueue.enqueue(() => saveResult(evalResult));
+        saveQueue.enqueue(() => saveResult(evalResult));
       }
 
       return result;
@@ -135,6 +142,9 @@ export async function runEval(options: RunEvalOptions): Promise<EvalResult> {
   );
 
   await Promise.all(testCasePromises);
+
+  // Ensure all partial saves complete before final save
+  await saveQueue.drain();
 
   // Calculate average score
   const scoredResults = evalResult.results.filter((r) => r.score !== undefined);

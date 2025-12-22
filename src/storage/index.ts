@@ -9,14 +9,24 @@ const EVALS_DIR = "evals";
 const RESULTS_DIR = "results";
 
 /**
- * Validate that an ID contains only safe characters.
- * Prevents path traversal attacks by rejecting IDs with special characters.
+ * Validate that an ID is safe for filesystem paths.
+ * Prevents path traversal attacks and invalid path segments.
  */
 function validateId(id: string, type: string): void {
-  if (!/^[A-Za-z0-9_-]+$/.test(id)) {
-    throw new Error(
-      `Invalid ${type} ID: "${id}" - must contain only alphanumeric characters, underscores, or hyphens`
-    );
+  if (id.trim().length === 0) {
+    throw new Error(`Invalid ${type} ID: "${id}" - ID cannot be empty`);
+  }
+
+  if (id === "." || id === "..") {
+    throw new Error(`Invalid ${type} ID: "${id}" - reserved path segment`);
+  }
+
+  if (id.includes("\0")) {
+    throw new Error(`Invalid ${type} ID: "${id}" - contains null byte`);
+  }
+
+  if (id.includes("/") || id.includes("\\")) {
+    throw new Error(`Invalid ${type} ID: "${id}" - must not contain path separators`);
   }
 }
 

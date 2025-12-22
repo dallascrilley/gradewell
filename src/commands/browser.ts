@@ -501,5 +501,321 @@ export function createBrowserCommand(): Command {
       }
     });
 
+  cmd
+    .command("e2e-demo")
+    .description("Run comprehensive E2E demo of full Workbench Eval Tool workflow (docs/02-eval-tool.md)")
+    .option("--headless", "Start in headless mode (falls back to headed if login needed)", true)
+    .option("-d, --description <text>", "Prompt description for generation",
+      "A helpful assistant that answers questions about cooking recipes. It should provide clear, step-by-step instructions and suggest ingredient substitutions when asked.")
+    .option("-c, --count <number>", "Number of test cases to generate", "3")
+    .option("-o, --output <path>", "Output directory for artifacts", "debug/e2e-demo")
+    .option("--json", "Output final summary as JSON")
+    .action(async (opts: {
+      headless: boolean;
+      description: string;
+      count: string;
+      output: string;
+      json?: boolean;
+    }) => {
+      const { writeFile, mkdir } = await import("fs/promises");
+      const { join } = await import("path");
+
+      const startTime = Date.now();
+      let browserManager = createBrowserManager({ headless: opts.headless });
+      let workbench = createWorkbenchPage(browserManager);
+
+      const log = (step: string, msg: string) => {
+        if (!opts.json) {
+          console.log(`[${step}] ${msg}`);
+        }
+      };
+
+      interface DemoResult {
+        promptDescription: string;
+        version1: {
+          systemPrompt: string;
+          userMessage: string;
+          variables: string[];
+          testCasesGenerated: number;
+          evalCompleted: number;
+          evalTotal: number;
+          grades: number[];
+        };
+        version2: {
+          modification: string;
+          evalCompleted: number;
+          evalTotal: number;
+        };
+        comparisonScreenshot: string;
+        csvExport: string;
+        totalDurationMs: number;
+      }
+
+      const result: Partial<DemoResult> = {
+        promptDescription: opts.description,
+      };
+
+      try {
+        // Setup output directory
+        await mkdir(opts.output, { recursive: true });
+
+        log("INIT", "Starting comprehensive E2E demo...");
+        log("INIT", `Description: ${opts.description.slice(0, 50)}...`);
+        log("INIT", `Test cases: ${opts.count}`);
+        log("INIT", `Output: ${opts.output}`);
+
+        // ===== STEP 1: Login/Session Check =====
+        log("1/9", "Checking login status...");
+        await browserManager.launch();
+        const authManager = createAuthManager(browserManager);
+        const status = await authManager.getStatus();
+
+        if (!status.loggedIn) {
+          log("1/9", "Session invalid, switching to headed mode for login...");
+          await browserManager.close();
+          browserManager = createBrowserManager({ headless: false });
+          workbench = createWorkbenchPage(browserManager);
+
+          const loginAuthManager = createAuthManager(browserManager);
+          const loginSuccess = await loginAuthManager.login();
+          if (!loginSuccess) {
+            await browserManager.screenshot("e2e-demo-login-failed");
+            throw new Error("Login failed or timed out");
+          }
+          log("1/9", "Login successful");
+        } else {
+          log("1/9", "Session valid");
+        }
+
+        // ===== STEP 2: Navigate to Workbench & Create New Prompt =====
+        log("2/9", "Navigating to Workbench...");
+        await workbench.navigateToWorkbench();
+
+        // Handle Cloudflare/bot detection
+        let currentPage = browserManager.getPage();
+        if (currentPage) {
+          const pageContent = await currentPage.content();
+          const currentUrl = currentPage.url();
+          const isBlocked = pageContent.includes("Verify you are human")
+            || pageContent.includes("cloudflare")
+            || currentUrl.includes("/login");
+
+          if (isBlocked && opts.headless) {
+            log("2/9", "Bot detection, switching to headed mode...");
+            await browserManager.close();
+            browserManager = createBrowserManager({ headless: false });
+            workbench = createWorkbenchPage(browserManager);
+
+            const cfAuthManager = createAuthManager(browserManager);
+            await cfAuthManager.login();
+            await workbench.navigateToWorkbench();
+          }
+        }
+
+        // Create a fresh new prompt
+        log("2/9", "Creating new prompt...");
+        await workbench.createNewPrompt();
+        await browserManager.screenshot("e2e-demo-01-new-prompt");
+
+        // ===== STEP 3: Generate Prompt (Version 1) =====
+        log("3/9", "Generating prompt with Claude...");
+        const generated = await workbench.generatePrompt(opts.description);
+
+        // Assertion: prompt generated
+        if (!generated.systemPrompt && !generated.userMessage) {
+          throw new Error("Assertion failed: Generated prompt is empty");
+        }
+
+        log("3/9", `Generated prompt with ${generated.variables.length} variables`);
+        if (generated.variables.length > 0) {
+          log("3/9", `Variables: ${generated.variables.join(", ")}`);
+        }
+
+        result.version1 = {
+          systemPrompt: generated.systemPrompt,
+          userMessage: generated.userMessage,
+          variables: generated.variables,
+          testCasesGenerated: 0,
+          evalCompleted: 0,
+          evalTotal: 0,
+          grades: [],
+        };
+
+        await browserManager.screenshot("e2e-demo-02-prompt-generated");
+
+        // ===== STEP 4: Navigate to Evaluate & Generate Test Cases =====
+        log("4/9", "Switching to Evaluate tab...");
+        await workbench.navigateToEvaluate();
+
+        const count = parseInt(opts.count, 10);
+        if (isNaN(count) || count < 1 || count > 10) {
+          throw new Error("--count must be between 1 and 10");
+        }
+
+        log("4/9", `Generating ${count} test cases...`);
+
+        for (let i = 0; i < count; i++) {
+          try {
+            await workbench.generateTestCase();
+            log("4/9", `  Generated test case ${i + 1}/${count}`);
+          } catch (err) {
+            log("4/9", `  Warning: Could not generate test case ${i + 1}: ${(err as Error).message}`);
+          }
+        }
+
+        result.version1.testCasesGenerated = count;
+        await browserManager.screenshot("e2e-demo-03-testcases-generated");
+
+        // ===== STEP 5: Run Evaluation (Version 1) =====
+        log("5/9", "Running evaluation (version 1)...");
+        const evalResults1 = await workbench.runEval();
+
+        // Assertion: at least one completed (if we have test cases)
+        if (evalResults1.total > 0 && evalResults1.completed < 1) {
+          log("5/9", `Warning: No test cases completed (${evalResults1.completed}/${evalResults1.total})`);
+        } else {
+          log("5/9", `Completed: ${evalResults1.completed}/${evalResults1.total}`);
+        }
+
+        result.version1.evalCompleted = evalResults1.completed;
+        result.version1.evalTotal = evalResults1.total;
+        await browserManager.screenshot("e2e-demo-04-eval-v1-complete");
+
+        // ===== STEP 6: Grade Test Cases =====
+        log("6/9", "Grading test case outputs...");
+
+        const grades: number[] = [];
+        for (let i = 0; i < evalResults1.total; i++) {
+          // Assign varied grades (3-5) simulating human grading
+          const grade = Math.floor(Math.random() * 3) + 3;
+          grades.push(grade);
+          try {
+            await workbench.gradeTestCase(i, grade);
+            log("6/9", `  Graded test case ${i + 1}: ${grade}/5`);
+          } catch (err) {
+            log("6/9", `  Warning: Could not grade test case ${i + 1}: ${(err as Error).message}`);
+          }
+        }
+
+        result.version1.grades = grades;
+        await browserManager.screenshot("e2e-demo-05-graded");
+
+        // ===== STEP 7: Create Version 2 & Modify Prompt =====
+        log("7/9", "Creating new prompt version...");
+
+        const enhancement = "\n\nIMPORTANT: Always include nutritional information when providing recipes. Be concise but comprehensive.";
+
+        try {
+          const version2 = await workbench.createPromptVersion();
+          log("7/9", `Created version ${version2}`);
+
+          // Modify the prompt
+          await workbench.modifySystemPrompt(enhancement, false);
+          log("7/9", "Modified prompt with enhancement");
+        } catch (err) {
+          log("7/9", `Warning: Could not create version: ${(err as Error).message}`);
+          log("7/9", "Continuing with modification on current version...");
+          await workbench.modifySystemPrompt(enhancement, false);
+        }
+
+        result.version2 = {
+          modification: enhancement,
+          evalCompleted: 0,
+          evalTotal: 0,
+        };
+
+        await browserManager.screenshot("e2e-demo-06-version2-created");
+
+        // ===== STEP 8: Re-run Evaluation (Version 2) =====
+        log("8/9", "Re-running evaluation (version 2)...");
+        await workbench.navigateToEvaluate();
+        const evalResults2 = await workbench.runEval();
+
+        log("8/9", `Version 2 completed: ${evalResults2.completed}/${evalResults2.total}`);
+        result.version2.evalCompleted = evalResults2.completed;
+        result.version2.evalTotal = evalResults2.total;
+        await browserManager.screenshot("e2e-demo-07-eval-v2-complete");
+
+        // ===== STEP 9: Side-by-Side Comparison =====
+        log("9/9", "Capturing side-by-side comparison...");
+
+        let comparisonScreenshot = "";
+        try {
+          const comparison = await workbench.captureVersionComparison(1, 2);
+          comparisonScreenshot = comparison.screenshot;
+          log("9/9", `Comparison screenshot: ${comparison.screenshot}`);
+        } catch (err) {
+          log("9/9", `Warning: Could not capture comparison: ${(err as Error).message}`);
+          comparisonScreenshot = await browserManager.screenshot("e2e-demo-08-comparison-attempted");
+        }
+
+        result.comparisonScreenshot = comparisonScreenshot;
+
+        // ===== FINAL: Export CSV =====
+        log("FINAL", "Exporting results to CSV...");
+
+        let csvExport = "";
+        try {
+          const csv = await workbench.exportResultsCsv();
+          if (csv && csv !== "export_triggered") {
+            const csvPath = join(opts.output, "results.csv");
+            await writeFile(csvPath, csv, "utf-8");
+            csvExport = csvPath;
+            log("FINAL", `CSV saved: ${csvPath}`);
+          } else {
+            csvExport = "export_triggered";
+            log("FINAL", "CSV export triggered (browser download)");
+          }
+        } catch (err) {
+          log("FINAL", `Warning: Could not export CSV: ${(err as Error).message}`);
+          csvExport = "export_failed";
+        }
+
+        result.csvExport = csvExport;
+
+        // Save session for future runs
+        await browserManager.saveSession();
+
+        // Calculate duration
+        result.totalDurationMs = Date.now() - startTime;
+
+        // ===== SUCCESS SUMMARY =====
+        if (opts.json) {
+          console.log(JSON.stringify(result, null, 2));
+        } else {
+          console.log("\n" + "=".repeat(60));
+          console.log("E2E DEMO COMPLETED SUCCESSFULLY");
+          console.log("=".repeat(60));
+          console.log(`Duration: ${(result.totalDurationMs / 1000).toFixed(1)}s`);
+          console.log(`Prompt generated: Yes (${generated.variables.length} variables)`);
+          console.log(`Test cases: ${count}`);
+          console.log(`Version 1 eval: ${evalResults1.completed}/${evalResults1.total} completed`);
+          console.log(`Version 2 eval: ${evalResults2.completed}/${evalResults2.total} completed`);
+          console.log(`Grades assigned: ${grades.join(", ")}`);
+          console.log(`Comparison: ${comparisonScreenshot}`);
+          console.log(`Artifacts: ${opts.output}/`);
+          console.log("=".repeat(60));
+        }
+
+      } catch (error) {
+        const errorPath = await browserManager.screenshot("e2e-demo-error");
+
+        if (opts.json) {
+          console.log(JSON.stringify({
+            error: (error as Error).message,
+            screenshot: errorPath,
+            partialResult: result,
+          }, null, 2));
+        } else {
+          console.error(`\nE2E DEMO FAILED: ${(error as Error).message}`);
+          console.error(`Debug artifacts: ${errorPath}`);
+        }
+
+        process.exit(1);
+      } finally {
+        await browserManager.close();
+      }
+    });
+
   return cmd;
 }

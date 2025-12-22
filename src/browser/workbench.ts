@@ -425,6 +425,237 @@ export class WorkbenchPage {
   }
 
   /**
+   * Create a new blank prompt (clicks "New Prompt" button).
+   * This creates a fresh prompt workspace where "Generate Prompt" is available.
+   */
+  async createNewPrompt(): Promise<void> {
+    const page = await this.getPage();
+
+    // Try data-testid first
+    try {
+      await page.waitForSelector(SELECTORS.newPromptButton, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.newPromptButton);
+    } catch {
+      // Fallback: look for a + button in the header
+      const plusButtonXPath = XPATH.buttonContainingText("+");
+      await page.waitForSelector(`::-p-xpath(${plusButtonXPath})`, { timeout: TIMEOUTS.medium });
+      await page.click(`::-p-xpath(${plusButtonXPath})`);
+    }
+
+    // Wait for the new prompt UI to load
+    await this.waitForPageLoad();
+  }
+
+  /**
+   * Create a new version of the current prompt.
+   * Returns the new version number.
+   */
+  async createPromptVersion(): Promise<number> {
+    const page = await this.getPage();
+
+    // Get current version first
+    const currentVersion = await this.getCurrentVersion();
+
+    // Try to click create version button
+    try {
+      await page.waitForSelector(SELECTORS.createVersionButton, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.createVersionButton);
+    } catch {
+      // Fallback to XPath
+      const createVersionXPath = XPATH.createVersionButton;
+      try {
+        await page.waitForSelector(`::-p-xpath(${createVersionXPath})`, { timeout: TIMEOUTS.medium });
+        await page.click(`::-p-xpath(${createVersionXPath})`);
+      } catch {
+        // Try looking for "Save as new version" or similar text
+        const saveAsNewXPath = XPATH.buttonContainingText("version");
+        await page.waitForSelector(`::-p-xpath(${saveAsNewXPath})`, { timeout: TIMEOUTS.short });
+        await page.click(`::-p-xpath(${saveAsNewXPath})`);
+      }
+    }
+
+    // Wait for version to be created
+    await this.waitForPageLoad();
+
+    // Return new version number
+    return currentVersion + 1;
+  }
+
+  /**
+   * Get the current prompt version number.
+   */
+  async getCurrentVersion(): Promise<number> {
+    const page = await this.getPage();
+
+    try {
+      const versionText = await page.evaluate(() => {
+        // Look for version indicator in various places
+        const versionEl = document.querySelector('[data-testid="current-version"]')
+          || document.querySelector('.version-label')
+          || document.querySelector('[aria-label*="version"]');
+
+        if (versionEl) {
+          const text = versionEl.textContent || '';
+          const match = text.match(/(\d+)/);
+          return match?.[1] ? parseInt(match[1], 10) : 1;
+        }
+
+        // Also check for version in URL or page title
+        const url = window.location.href;
+        const urlMatch = url.match(/version[=\/](\d+)/i);
+        if (urlMatch?.[1]) return parseInt(urlMatch[1], 10);
+
+        return 1;
+      });
+
+      return versionText;
+    } catch {
+      return 1;
+    }
+  }
+
+  /**
+   * Modify the system prompt by appending or replacing text.
+   * @param modification Text to append or new text if replace=true
+   * @param replace If true, replace entire prompt. If false, append.
+   */
+  async modifySystemPrompt(modification: string, replace: boolean = false): Promise<void> {
+    const page = await this.getPage();
+
+    await page.waitForSelector(SELECTORS.systemPromptInput, { timeout: TIMEOUTS.medium });
+
+    if (replace) {
+      // Triple-click to select all, then type
+      await page.click(SELECTORS.systemPromptInput, { clickCount: 3 });
+      await page.type(SELECTORS.systemPromptInput, modification);
+    } else {
+      // Focus and move to end, then append
+      await page.focus(SELECTORS.systemPromptInput);
+      // Move to end of textarea
+      await page.keyboard.down('Meta'); // Use Meta for Mac
+      await page.keyboard.press('End');
+      await page.keyboard.up('Meta');
+      // Also try Control for cross-platform
+      await page.keyboard.down('Control');
+      await page.keyboard.press('End');
+      await page.keyboard.up('Control');
+      // Type the modification
+      await page.type(SELECTORS.systemPromptInput, '\n' + modification);
+    }
+  }
+
+  /**
+   * Select a specific prompt version.
+   */
+  async selectVersion(version: number): Promise<void> {
+    const page = await this.getPage();
+
+    // Click version dropdown
+    try {
+      await page.waitForSelector(SELECTORS.versionDropdown, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.versionDropdown);
+    } catch {
+      // Fallback to XPath
+      const dropdownXPath = XPATH.versionDropdownTrigger;
+      await page.waitForSelector(`::-p-xpath(${dropdownXPath})`, { timeout: TIMEOUTS.medium });
+      await page.click(`::-p-xpath(${dropdownXPath})`);
+    }
+
+    // Wait for dropdown to open
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+
+    // Select the version
+    const versionItemSelector = SELECTORS.versionMenuItem(version);
+    try {
+      await page.waitForSelector(versionItemSelector, { timeout: TIMEOUTS.short });
+      await page.click(versionItemSelector);
+    } catch {
+      // Fallback: look for version number in dropdown items
+      const versionXPath = `//div[contains(@class, "menu") or @role="menu"]//button[contains(text(), "${version}") or contains(text(), "Version ${version}")]`;
+      await page.waitForSelector(`::-p-xpath(${versionXPath})`, { timeout: TIMEOUTS.short });
+      await page.click(`::-p-xpath(${versionXPath})`);
+    }
+
+    await this.waitForPageLoad();
+  }
+
+  /**
+   * Enhanced comparison capture that handles version selection workflow.
+   */
+  async captureVersionComparison(version1: number, version2: number): Promise<{
+    screenshot: string;
+    version1Output: string;
+    version2Output: string;
+  }> {
+    const page = await this.getPage();
+
+    // Click compare button to open comparison mode
+    const compareButtonXPath = XPATH.buttonByText("Compare");
+
+    try {
+      await page.waitForSelector(SELECTORS.compareButton, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.compareButton);
+    } catch {
+      try {
+        await page.waitForSelector(`::-p-xpath(${compareButtonXPath})`, { timeout: TIMEOUTS.medium });
+        await page.click(`::-p-xpath(${compareButtonXPath})`);
+      } catch {
+        // Comparison might not be available - return placeholder
+        const screenshotPath = await this.browserManager.screenshot(`comparison-unavailable`);
+        return {
+          screenshot: screenshotPath,
+          version1Output: "Comparison not available",
+          version2Output: "Comparison not available",
+        };
+      }
+    }
+
+    // Wait for comparison modal/view
+    await this.waitForPageLoad();
+
+    // Select versions to compare
+    try {
+      const checkbox1 = await page.$(SELECTORS.versionCheckbox(version1));
+      const checkbox2 = await page.$(SELECTORS.versionCheckbox(version2));
+
+      if (checkbox1) await checkbox1.click();
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+      if (checkbox2) await checkbox2.click();
+
+      // Wait for comparison to render
+      await page.waitForSelector(SELECTORS.comparisonView, { timeout: TIMEOUTS.medium }).catch(() => {});
+    } catch {
+      // Version selection might work differently
+    }
+
+    // Extra wait for rendering
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+
+    // Take screenshot
+    const screenshotPath = await this.browserManager.screenshot(`comparison-v${version1}-v${version2}`);
+
+    // Extract outputs from comparison panes
+    const outputs = await page.evaluate((v1: number, v2: number) => {
+      // Try to find comparison panes
+      const pane1 = document.querySelector(`[data-testid="comparison-pane-${v1}"]`)
+        || document.querySelector(`[data-version="${v1}"]`);
+      const pane2 = document.querySelector(`[data-testid="comparison-pane-${v2}"]`)
+        || document.querySelector(`[data-version="${v2}"]`);
+
+      return {
+        v1Output: pane1?.textContent?.slice(0, 500) || 'Output not captured',
+        v2Output: pane2?.textContent?.slice(0, 500) || 'Output not captured'
+      };
+    }, version1, version2);
+
+    return {
+      screenshot: screenshotPath,
+      version1Output: outputs.v1Output,
+      version2Output: outputs.v2Output
+    };
+  }
+
+  /**
    * Get text content from an element.
    */
   private async getTextContent(selector: string): Promise<string> {

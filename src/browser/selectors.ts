@@ -28,10 +28,18 @@ export const SELECTORS = {
   generatePromptSubmit: '[data-testid="generate-prompt-submit"]',
 
   // Prompt management
+  newPromptButton: '[data-testid="new-prompt-button"]',
+  promptsListButton: '[data-testid="prompts-list-button"]',
   renamePromptButton: '[data-testid="rename-prompt-item"]',
   promptNameInput: '[data-testid="prompt-name-input"], input[type="text"]',
   savePromptButton: '[data-testid="save-prompt"]',
   promptVersionSelector: '[data-testid="version-selector"]',
+
+  // Versioning
+  createVersionButton: '[data-testid="create-version-button"]',
+  versionDropdown: '[data-testid="version-dropdown"], [aria-label*="version"]',
+  versionMenuItem: (version: number) => `[data-testid="version-${version}"], [data-version="${version}"]`,
+  currentVersionLabel: '[data-testid="current-version"], .version-label',
 
   // Test cases / Evaluation
   evaluateSection: '[data-testid="evaluate-section"]',
@@ -90,6 +98,10 @@ export const XPATH = {
   buttonByText: (text: string) =>
     `//button[normalize-space()="${text}"]`,
 
+  // Find button containing text
+  buttonContainingText: (text: string) =>
+    `//button[contains(normalize-space(), "${text}")]`,
+
   // Find input by label
   inputByLabel: (label: string) =>
     `//label[contains(text(), "${label}")]/following-sibling::input | //label[contains(text(), "${label}")]/..//input`,
@@ -97,6 +109,10 @@ export const XPATH = {
   // Find textarea by placeholder
   textareaByPlaceholder: (placeholder: string) =>
     `//textarea[contains(@placeholder, "${placeholder}")]`,
+
+  // Versioning XPath fallbacks
+  createVersionButton: '//button[contains(text(), "Create Version") or contains(text(), "New Version") or contains(@aria-label, "version")]',
+  versionDropdownTrigger: '//button[contains(@aria-label, "version") or contains(@class, "version")]',
 } as const;
 
 /**
@@ -117,4 +133,7 @@ export const TIMEOUTS = {
   long: 30000,
   veryLong: 60000,
   login: 120000,
+  // Extended timeouts for e2e demo (Claude generation can be slow)
+  generation: 90000,
+  evaluation: 120000,
 } as const;

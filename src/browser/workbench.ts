@@ -419,37 +419,26 @@ export class WorkbenchPage {
 
   /**
    * Export results as CSV.
-   * Uses browser-level CDP session to properly capture download.
+   * Clicks export button and waits for download to complete.
    */
   async exportResultsCsv(): Promise<string> {
     const page = await this.getPage();
-    const browser = this.browserManager.getBrowser();
+    const os = await import("os");
+    const fs = await import("fs/promises");
+    const path = await import("path");
 
-    if (!browser) {
-      throw new Error("Browser not available for download");
-    }
+    const downloadsDir = path.join(os.homedir(), "Downloads");
 
-    // Create CDP session from browser target for proper download handling
-    const client = await browser.target().createCDPSession();
-    const downloadPath = process.cwd();
-
-    // Enable download events and set download path using browser-level command
-    await client.send("Browser.setDownloadBehavior", {
-      behavior: "allowAndName",
-      downloadPath,
-      eventsEnabled: true,
-    });
-
-    // Track download completion
-    let downloadComplete = false;
-    let downloadedFile = "";
-
-    client.on("Browser.downloadProgress", (event) => {
-      if (event.state === "completed") {
-        downloadComplete = true;
-        downloadedFile = event.guid;
+    // Get list of existing CSV files before clicking
+    const existingFiles = new Set<string>();
+    try {
+      const files = await fs.readdir(downloadsDir);
+      for (const f of files) {
+        if (f.endsWith(".csv")) existingFiles.add(f);
       }
-    });
+    } catch {
+      // Ignore if can't read Downloads
+    }
 
     // Find "Export to CSV" button using XPath (no data-testid available)
     const exportXPath = XPATH.buttonByText("Export to CSV");
@@ -460,18 +449,36 @@ export class WorkbenchPage {
     // Click the export button - this triggers a browser download
     await page.click(`::-p-xpath(${exportXPath})`);
 
-    // Wait for download to complete (up to 15 seconds)
-    const maxWait = 15000;
+    // Wait for new CSV file to appear (up to 10 seconds)
+    const maxWait = 10000;
     const startTime = Date.now();
-    while (!downloadComplete && Date.now() - startTime < maxWait) {
+    let newCsvPath = "";
+
+    while (!newCsvPath && Date.now() - startTime < maxWait) {
       await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+
+      try {
+        const files = await fs.readdir(downloadsDir);
+        for (const f of files) {
+          if (f.endsWith(".csv") && !existingFiles.has(f)) {
+            // Found a new CSV file
+            newCsvPath = path.join(downloadsDir, f);
+            break;
+          }
+        }
+      } catch {
+        // Ignore read errors
+      }
     }
 
-    // Detach CDP session
-    await client.detach();
-
-    if (downloadComplete) {
-      return `downloaded:${downloadedFile}`;
+    if (newCsvPath) {
+      // Read and return the CSV content
+      try {
+        const content = await fs.readFile(newCsvPath, "utf-8");
+        return content;
+      } catch {
+        return `downloaded:${newCsvPath}`;
+      }
     }
 
     // Fallback: try to extract CSV content from any modal that might appear

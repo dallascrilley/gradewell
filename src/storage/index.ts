@@ -13,20 +13,10 @@ const RESULTS_DIR = "results";
  * Prevents path traversal attacks and ensures cross-platform compatibility.
  */
 function validateId(id: string, type: string): void {
-  if (id.trim().length === 0) {
-    throw new Error(`Invalid ${type} ID: "${id}" - ID cannot be empty`);
-  }
-
-  if (id === "." || id === "..") {
-    throw new Error(`Invalid ${type} ID: "${id}" - reserved path segment`);
-  }
-
-  if (id.includes("\0")) {
-    throw new Error(`Invalid ${type} ID: "${id}" - contains null byte`);
-  }
-
-  if (id.includes("/") || id.includes("\\")) {
-    throw new Error(`Invalid ${type} ID: "${id}" - must not contain path separators`);
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) {
+    throw new Error(
+      `Invalid ${type} ID: "${id}" - must contain only alphanumeric characters, underscores, or hyphens`
+    );
   }
 }
 

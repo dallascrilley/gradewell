@@ -26,16 +26,19 @@ function shouldDisableSandboxFromEnv(): boolean {
 }
 
 function shouldDisableSandboxForEnvironment(): boolean {
+  // Explicit opt-in via environment variable
   if (shouldDisableSandboxFromEnv()) {
     return true;
   }
 
+  // Running as root requires --no-sandbox (Chromium limitation)
   if (typeof process.getuid === "function" && process.getuid() === 0) {
     return true;
   }
 
-  const ci = process.env["CI"];
-  return ci === "1" || ci === "true";
+  // For CI/other environments, rely on the sandbox error fallback (isSandboxError)
+  // Set WORKBENCH_BROWSER_NO_SANDBOX=1 explicitly if sandbox is unavailable
+  return false;
 }
 
 function isSandboxError(error: unknown): boolean {

@@ -28,10 +28,12 @@ Quality gate commands (run in order; stop on first failure):
 
 ```
 typecheck: pnpm typecheck
-lint:      pnpm lint
-test:      pnpm test
+lint:      pnpm lint      # placeholder - always passes (no linter configured)
+test:      pnpm test      # placeholder - always passes (no tests configured)
 build:     pnpm build
 ```
+
+> **Note:** `lint` and `test` scripts are placeholders that always succeed. Configure Biome and Vitest respectively to enable real checks.
 
 - `pnpm install`: Install dependencies
 - `pnpm dev`: Run the CLI from TypeScript via `tsx` (pass args with `--`, e.g. `pnpm dev -- --help`)

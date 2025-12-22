@@ -53,7 +53,6 @@ function isSandboxError(error: unknown): boolean {
     message.includes("--no-sandbox")
   );
 }
-
 /**
  * Browser manager for Workbench automation.
  */

@@ -198,7 +198,7 @@ export class WorkbenchPage {
       }),
       {
         timeoutMs: TIMEOUTS.generation,
-        intervalMs: 500,
+        intervalMs: 100,
         description: "prompt generation to complete",
       }
     );
@@ -236,7 +236,7 @@ export class WorkbenchPage {
       return false;
     }, {
       timeoutMs: TIMEOUTS.generation,
-      intervalMs: 500,
+      intervalMs: 100,
       description: "generated prompt fields to populate",
     });
 

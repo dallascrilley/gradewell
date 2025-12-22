@@ -40,7 +40,7 @@ See .planning/research/*.md for full research findings.
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Remove slowMo overhead (~15-20s savings)
-- [ ] **Phase 2: Polling** - Reduce polling intervals 500ms → 100ms
+- [x] **Phase 2: Polling** - Reduce polling intervals 500ms → 100ms
 - [ ] **Phase 3: Delays** - Replace fixed delays with condition-based waits
 - [ ] **Phase 4: Validation** - Test stability with 3+ consecutive runs
 
@@ -92,6 +92,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 1/1 | Complete | 2025-12-22 |
-| 2. Polling | 0/1 | Planned | - |
+| 2. Polling | 1/1 | Complete | 2025-12-22 |
 | 3. Delays | 0/3 | Not started | - |
 | 4. Validation | 0/1 | Not started | - |

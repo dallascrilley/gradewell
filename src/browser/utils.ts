@@ -200,7 +200,9 @@ export async function waitForCondition<T>(
 
   while (true) {
     const result = await condition();
-    if (result) return result;
+    if (result !== false && result !== null && result !== undefined) {
+      return result;
+    }
 
     if (Date.now() - startTime > timeoutMs) {
       throw new Error(`Timeout waiting for ${description} after ${timeoutMs}ms`);

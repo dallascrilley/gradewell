@@ -17,8 +17,8 @@ export const SELECTORS = {
 
   // Prompt editor
   promptEditor: '[data-testid="prompt-editor"]',
-  systemPromptInput: '[data-testid="system-prompt-input"], textarea[placeholder*="system"]',
-  userMessageInput: '[data-testid="user-message-input"], textarea[placeholder*="user"]',
+  systemPromptInput: '[data-testid="system-prompt-input"], textarea[placeholder*="system"], div.overflow-x-visible > div.relative [data-testid="editor"] > div[contenteditable="true"]',
+  userMessageInput: '[data-testid="user-message-input"], textarea[placeholder*="user"], [data-testid="user-message-0"] [data-testid="editor"] > div[contenteditable="true"], div.overflow-x-visible > div.border-0\\.5 [data-testid="editor"] > div[contenteditable="true"]',
   modelSelector: '[data-testid="model-selector"], [aria-label*="model"]',
 
   // Generate Prompt feature
@@ -113,6 +113,8 @@ export const XPATH = {
   // Versioning XPath fallbacks
   createVersionButton: '//button[contains(text(), "Create Version") or contains(text(), "New Version") or contains(@aria-label, "version")]',
   versionDropdownTrigger: '//button[contains(@aria-label, "version") or contains(@class, "version")]',
+  // Evaluate tab controls
+  generateTestCaseButton: '//button[normalize-space()="Generate Test Case"]',
 } as const;
 
 /**
@@ -134,6 +136,6 @@ export const TIMEOUTS = {
   veryLong: 60000,
   login: 120000,
   // Extended timeouts for e2e demo (Claude generation can be slow)
-  generation: 90000,
+  generation: 120000,
   evaluation: 120000,
 } as const;

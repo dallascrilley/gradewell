@@ -16,7 +16,7 @@ export interface BrowserConfig {
 
 const DEFAULT_CONFIG: Required<BrowserConfig> = {
   headless: false,
-  slowMo: 50,
+  slowMo: 0,
   timeout: 30000,
   debugDir: "./debug",
 };
@@ -84,6 +84,7 @@ export class BrowserManager {
         headless: this.config.headless,
         slowMo: this.config.slowMo,
         args: initialArgs,
+        protocolTimeout: 300000, // 5 minutes for heavy JS pages
       });
     } catch (error) {
       if (!disableSandbox && isSandboxError(error)) {
@@ -91,6 +92,7 @@ export class BrowserManager {
           headless: this.config.headless,
           slowMo: this.config.slowMo,
           args: [...args, ...NO_SANDBOX_ARGS],
+          protocolTimeout: 300000,
         });
       } else {
         throw error;
@@ -112,6 +114,13 @@ export class BrowserManager {
    */
   getPage(): Page | null {
     return this.page;
+  }
+
+  /**
+   * Get the current browser instance.
+   */
+  getBrowser(): Browser | null {
+    return this.browser;
   }
 
   /**

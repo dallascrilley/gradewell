@@ -1,6 +1,7 @@
 import type { Page } from "puppeteer";
 import type { BrowserManager } from "./index.js";
 import { SELECTORS, TIMEOUTS, XPATH } from "./selectors.js";
+import { selectFirstNonEmptyValue, waitForCondition } from "./utils.js";
 
 export interface GeneratedPrompt {
   systemPrompt: string;
@@ -102,8 +103,19 @@ export class WorkbenchPage {
       // Timeout is acceptable - page might already be loaded or stuck
     });
 
-    // Additional delay for any final rendering
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 500)));
+    // Wait for page to be interactive (no loading spinners, key elements stable)
+    await page.waitForFunction(
+      () => {
+        // Check no loading indicators are present
+        const noSpinners = !document.querySelector('[data-loading="true"], .loading, [aria-busy="true"]');
+        // Check tab bar is fully rendered
+        const tabBar = document.querySelector('[role="tablist"]');
+        return noSpinners && tabBar;
+      },
+      { polling: 100, timeout: 5000 }
+    ).catch(() => {
+      // Timeout acceptable - page might be ready without these indicators
+    });
   }
 
   /**
@@ -180,20 +192,27 @@ export class WorkbenchPage {
       generateBtn.click();
     });
 
-    // Wait for "Your prompt" dialog (title changes after generation)
-    await page.waitForFunction(
-      () => {
+    // Pseudocode:
+    // - wait for Continue to be enabled
+    // - click Continue
+    // - wait for modal close
+    // - wait for prompt fields to populate
+    // Wait for generation to complete (Continue button enabled)
+    await waitForCondition(
+      () => page.evaluate(() => {
         const dialog = document.querySelector('[role="dialog"]');
         if (!dialog) return false;
-        // Check for "Your prompt" title indicating generation complete
-        const titleText = dialog.textContent || '';
-        return titleText.includes('Your prompt');
-      },
-      { timeout: TIMEOUTS.generation }
+        const buttons = Array.from(dialog.querySelectorAll('button'));
+        const continueBtn = buttons.find(btn => btn.textContent?.trim() === 'Continue');
+        if (!continueBtn) return false;
+        return !(continueBtn as HTMLButtonElement).disabled;
+      }),
+      {
+        timeoutMs: TIMEOUTS.generation,
+        intervalMs: 100,
+        description: "prompt generation to complete",
+      }
     );
-
-    // Additional wait for UI to stabilize
-    await new Promise(resolve => setTimeout(resolve, 1000));
 
     // Click Continue button in dialog
     await page.evaluate(() => {
@@ -206,18 +225,34 @@ export class WorkbenchPage {
     });
 
     // Wait for modal to close (longer timeout)
-    await page.waitForFunction(
-      (selector: string) => !document.querySelector(selector),
-      { timeout: TIMEOUTS.long },
-      SELECTORS.generatePromptModal
+    await waitForCondition(
+      () => page.evaluate(
+        (selector: string) => !document.querySelector(selector),
+        SELECTORS.generatePromptModal
+      ),
+      {
+        timeoutMs: TIMEOUTS.long,
+        intervalMs: 200,
+        description: "prompt modal to close",
+      }
     );
 
-    // Give UI time to populate the fields
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // Wait for prompt fields to populate
+    const promptValues = await waitForCondition<{ systemPrompt: string; userMessage: string }>(async () => {
+      const systemPrompt = await this.getTextContent(SELECTORS.systemPromptInput);
+      const userMessage = await this.getTextContent(SELECTORS.userMessageInput);
+      if (systemPrompt.trim() || userMessage.trim()) {
+        return { systemPrompt, userMessage };
+      }
+      return false;
+    }, {
+      timeoutMs: TIMEOUTS.generation,
+      intervalMs: 100,
+      description: "generated prompt fields to populate",
+    });
 
     // Extract the generated prompt
-    const systemPrompt = await this.getTextContent(SELECTORS.systemPromptInput);
-    const userMessage = await this.getTextContent(SELECTORS.userMessageInput);
+    const { systemPrompt, userMessage } = promptValues;
 
     // Extract variables ({{variable}} syntax)
     const variablePattern = /\{\{(\w+)\}\}/g;
@@ -285,7 +320,14 @@ export class WorkbenchPage {
   async generateTestCase(): Promise<TestCaseRow> {
     const page = await this.getPage();
 
-    await page.click(SELECTORS.generateTestCaseButton);
+    try {
+      await page.waitForSelector(SELECTORS.generateTestCaseButton, { timeout: TIMEOUTS.short });
+      await page.click(SELECTORS.generateTestCaseButton);
+    } catch {
+      const generateXPath = XPATH.generateTestCaseButton;
+      await page.waitForSelector(`::-p-xpath(${generateXPath})`, { timeout: TIMEOUTS.medium });
+      await page.click(`::-p-xpath(${generateXPath})`);
+    }
 
     // Wait for generation
     await page.waitForFunction(
@@ -357,8 +399,28 @@ export class WorkbenchPage {
       // Timeout is okay - evaluation might have completed quickly
     });
 
-    // Additional wait for the output to appear
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 2000)));
+    // Wait for output cells to have content (not just row existence)
+    await page.waitForFunction(
+      () => {
+        const rows = document.querySelectorAll('tr[data-testid="test-case-row"], table tbody tr');
+        if (rows.length === 0) return false;
+        // Check if at least one row has output content
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          if (!row) continue;
+          const cells = row.querySelectorAll('td');
+          for (let j = 0; j < cells.length; j++) {
+            const cell = cells[j];
+            if (!cell) continue;
+            if ((cell.textContent?.length ?? 0) > 20) return true;
+          }
+        }
+        return false;
+      },
+      { polling: 100, timeout: 10000 }
+    ).catch(() => {
+      // Timeout acceptable - output might be minimal or evaluation fast
+    });
 
     // Collect results from rows - simplified to just count rows with content
     const testCases: EvalRunResult["testCases"] = [];
@@ -388,39 +450,82 @@ export class WorkbenchPage {
 
   /**
    * Export results as CSV.
-   * Note: The workbench triggers a browser download, so we verify the button
-   * exists and can be clicked, then return a confirmation string.
+   * Extracts table data directly from the DOM and formats as CSV.
    */
   async exportResultsCsv(): Promise<string> {
     const page = await this.getPage();
 
-    // Find "Export to CSV" button using XPath (no data-testid available)
-    const exportXPath = XPATH.buttonByText("Export to CSV");
-    await page.waitForSelector(`::-p-xpath(${exportXPath})`, {
-      timeout: TIMEOUTS.medium,
-    });
+    // Extract data directly from the evaluate table
+    const csvData = await page.evaluate(() => {
+      const rows: string[][] = [];
 
-    // Click the export button - this triggers a browser download
-    await page.click(`::-p-xpath(${exportXPath})`);
-
-    // Wait a moment for the download to trigger
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1000)));
-
-    // Try to extract CSV content from any modal that might appear
-    const csv = await page.evaluate(() => {
-      // Check if there's a modal with CSV content
-      const modal = document.querySelector('[role="dialog"]');
-      if (modal) {
-        const pre = modal.querySelector("pre");
-        if (pre) return pre.textContent ?? "";
-        const textarea = modal.querySelector("textarea");
-        if (textarea) return (textarea as HTMLTextAreaElement).value;
+      // Get all table rows (tbody tr)
+      const tableRows = document.querySelectorAll("table tbody tr");
+      if (tableRows.length === 0) {
+        return null;
       }
-      // Return confirmation that export was triggered
-      return "export_triggered";
+
+      // Extract data from each row
+      tableRows.forEach((row) => {
+        const rowData: string[] = [];
+        const cells = row.querySelectorAll("td");
+
+        cells.forEach((cell) => {
+          // Get text content, handling nested elements
+          const input = cell.querySelector("input, textarea");
+          if (input) {
+            rowData.push((input as HTMLInputElement).value || "");
+          } else {
+            // Get visible text content
+            rowData.push(cell.textContent?.trim() || "");
+          }
+        });
+
+        if (rowData.length > 0) {
+          rows.push(rowData);
+        }
+      });
+
+      if (rows.length === 0) {
+        return null;
+      }
+
+      // Build CSV string - use simple string processing
+      const csvLines: string[] = [];
+      for (const row of rows) {
+        const escapedCells: string[] = [];
+        for (const cell of row) {
+          if (cell.includes(",") || cell.includes('"') || cell.includes("\n")) {
+            escapedCells.push('"' + cell.replace(/"/g, '""') + '"');
+          } else {
+            escapedCells.push(cell);
+          }
+        }
+        csvLines.push(escapedCells.join(","));
+      }
+      return csvLines.join("\n");
     });
 
-    return csv || "export_triggered";
+    if (csvData) {
+      return csvData;
+    }
+
+    // Fallback: click the export button and wait
+    const exportXPath = XPATH.buttonByText("Export to CSV");
+    try {
+      await page.waitForSelector(`::-p-xpath(${exportXPath})`, {
+        timeout: TIMEOUTS.short,
+      });
+      await page.click(`::-p-xpath(${exportXPath})`);
+
+      // Brief wait for download to trigger - downloads happen asynchronously
+      // Note: No reliable way to detect download completion in Puppeteer without CDP
+      await new Promise((r) => setTimeout(r, 500));
+    } catch {
+      // Ignore click errors
+    }
+
+    return "export_triggered";
   }
 
   /**
@@ -493,30 +598,45 @@ export class WorkbenchPage {
 
   /**
    * Create a new version of the current prompt.
-   * Returns the new version number.
+   * Returns the new version number, or null if versioning is unavailable.
    */
-  async createPromptVersion(): Promise<number> {
+  async createPromptVersion(): Promise<number | null> {
     const page = await this.getPage();
 
     // Get current version first
     const currentVersion = await this.getCurrentVersion();
 
-    // Try to click create version button
+    // Try to click create version button with multiple fallbacks
+    let versionButtonClicked = false;
+
     try {
       await page.waitForSelector(SELECTORS.createVersionButton, { timeout: TIMEOUTS.short });
       await page.click(SELECTORS.createVersionButton);
+      versionButtonClicked = true;
     } catch {
       // Fallback to XPath
       const createVersionXPath = XPATH.createVersionButton;
       try {
         await page.waitForSelector(`::-p-xpath(${createVersionXPath})`, { timeout: TIMEOUTS.medium });
         await page.click(`::-p-xpath(${createVersionXPath})`);
+        versionButtonClicked = true;
       } catch {
         // Try looking for "Save as new version" or similar text
         const saveAsNewXPath = XPATH.buttonContainingText("version");
-        await page.waitForSelector(`::-p-xpath(${saveAsNewXPath})`, { timeout: TIMEOUTS.short });
-        await page.click(`::-p-xpath(${saveAsNewXPath})`);
+        try {
+          await page.waitForSelector(`::-p-xpath(${saveAsNewXPath})`, { timeout: TIMEOUTS.short });
+          await page.click(`::-p-xpath(${saveAsNewXPath})`);
+          versionButtonClicked = true;
+        } catch {
+          // All fallbacks failed - versioning unavailable
+          console.warn('Could not find create version button - versioning unavailable');
+          return null;
+        }
       }
+    }
+
+    if (!versionButtonClicked) {
+      return null;
     }
 
     // Wait for version to be created
@@ -606,8 +726,18 @@ export class WorkbenchPage {
       await page.click(`::-p-xpath(${dropdownXPath})`);
     }
 
-    // Wait for dropdown to open
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+    // Wait for dropdown menu to be visible
+    await page.waitForFunction(
+      () => {
+        const menu = document.querySelector('[role="menu"], [data-radix-menu-content], .dropdown-menu');
+        if (!menu) return false;
+        const style = getComputedStyle(menu);
+        return style.visibility !== 'hidden' && style.display !== 'none';
+      },
+      { polling: 100, timeout: 2000 }
+    ).catch(() => {
+      // Dropdown might use different selectors - continue anyway
+    });
 
     // Select the version
     const versionItemSelector = SELECTORS.versionMenuItem(version);
@@ -664,7 +794,8 @@ export class WorkbenchPage {
       const checkbox2 = await page.$(SELECTORS.versionCheckbox(version2));
 
       if (checkbox1) await checkbox1.click();
-      await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+      // Brief pause for click to register
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 50)));
       if (checkbox2) await checkbox2.click();
 
       // Wait for comparison to render
@@ -673,8 +804,18 @@ export class WorkbenchPage {
       // Version selection might work differently
     }
 
-    // Extra wait for rendering
-    await page.evaluate(() => new Promise((r) => setTimeout(r, 1500)));
+    // Wait for comparison content to render
+    await page.waitForFunction(
+      () => {
+        const comparisonView = document.querySelector('[data-testid="comparison-view"], .comparison-container');
+        if (!comparisonView) return false;
+        // Check if content has loaded (not just container)
+        return comparisonView.textContent && comparisonView.textContent.length > 50;
+      },
+      { polling: 100, timeout: 5000 }
+    ).catch(() => {
+      // Comparison might not render - continue to screenshot anyway
+    });
 
     // Take screenshot
     const screenshotPath = await this.browserManager.screenshot(`comparison-v${version1}-v${version2}`);
@@ -705,14 +846,17 @@ export class WorkbenchPage {
    */
   private async getTextContent(selector: string): Promise<string> {
     const page = await this.getPage();
-    const element = await page.$(selector);
-    if (!element) return "";
+    const values = await page.evaluate((selectorText: string) => {
+      const nodes = Array.from(document.querySelectorAll(selectorText));
+      return nodes.map((node) => {
+        if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
+          return node.value;
+        }
+        return node.textContent ?? "";
+      });
+    }, selector);
 
-    const tagName = await element.evaluate((el) => el.tagName.toLowerCase());
-    if (tagName === "input" || tagName === "textarea") {
-      return element.evaluate((el) => (el as HTMLInputElement).value);
-    }
-    return element.evaluate((el) => el.textContent ?? "");
+    return selectFirstNonEmptyValue(values);
   }
 
   /**

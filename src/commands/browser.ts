@@ -2,6 +2,7 @@ import { Command } from "commander";
 import { createBrowserManager } from "../browser/index.js";
 import { createAuthManager } from "../browser/auth.js";
 import { createWorkbenchPage } from "../browser/workbench.js";
+import type { GeneratedPrompt } from "../browser/workbench.js";
 import { createPrompt } from "../prompts/index.js";
 import { getSuite, saveSuite } from "../storage/suites.js";
 import { nanoid } from "nanoid";
@@ -530,6 +531,43 @@ export function createBrowserCommand(): Command {
         }
       };
 
+      const startPromptGenerationHeartbeat = () => {
+        const intervalMs = 10000;
+        let active = true;
+        let inFlight = false;
+
+        const timer = setInterval(async () => {
+          if (!active || inFlight) return;
+          inFlight = true;
+          try {
+            const page = browserManager.getPage();
+            if (!page) return;
+
+            const status = await page
+              .evaluate(() => {
+                const dialog = document.querySelector('[role="dialog"]');
+                if (!dialog) return null;
+                const text = dialog.textContent ?? "";
+                return text.replace(/\s+/g, " ").trim().slice(0, 120);
+              })
+              .catch(() => null);
+
+            if (status) {
+              log("3/9", `Still generating... ${status}`);
+            } else {
+              log("3/9", "Still generating...");
+            }
+          } finally {
+            inFlight = false;
+          }
+        }, intervalMs);
+
+        return () => {
+          active = false;
+          clearInterval(timer);
+        };
+      };
+
       interface DemoResult {
         promptDescription: string;
         version1: {
@@ -619,7 +657,13 @@ export function createBrowserCommand(): Command {
 
         // ===== STEP 3: Generate Prompt (Version 1) =====
         log("3/9", "Generating prompt with Claude...");
-        const generated = await workbench.generatePrompt(opts.description);
+        const stopHeartbeat = startPromptGenerationHeartbeat();
+        let generated: GeneratedPrompt;
+        try {
+          generated = await workbench.generatePrompt(opts.description);
+        } finally {
+          stopHeartbeat();
+        }
 
         // Assertion: prompt generated
         if (!generated.systemPrompt && !generated.userMessage) {
@@ -705,21 +749,27 @@ export function createBrowserCommand(): Command {
 
         const enhancement = "\n\nIMPORTANT: Always include nutritional information when providing recipes. Be concise but comprehensive.";
 
-        try {
-          const version2 = await workbench.createPromptVersion();
-          log("7/9", `Created version ${version2}`);
+        let version2: number | null = null;
+        let versioningAvailable = false;
 
-          // Modify the prompt
-          await workbench.modifySystemPrompt(enhancement, false);
-          log("7/9", "Modified prompt with enhancement");
+        try {
+          version2 = await workbench.createPromptVersion();
+          if (version2 !== null) {
+            versioningAvailable = true;
+            log("7/9", `Created version ${version2}`);
+
+            // Modify the prompt
+            await workbench.modifySystemPrompt(enhancement, false);
+            log("7/9", "Modified prompt with enhancement");
+          } else {
+            log("7/9", "Warning: Versioning unavailable - skipping version 2 steps");
+          }
         } catch (err) {
           log("7/9", `Warning: Could not create version: ${(err as Error).message}`);
-          log("7/9", "Continuing with modification on current version...");
-          await workbench.modifySystemPrompt(enhancement, false);
         }
 
         result.version2 = {
-          modification: enhancement,
+          modification: versioningAvailable ? enhancement : "skipped",
           evalCompleted: 0,
           evalTotal: 0,
         };
@@ -727,26 +777,37 @@ export function createBrowserCommand(): Command {
         await browserManager.screenshot("e2e-demo-06-version2-created");
 
         // ===== STEP 8: Re-run Evaluation (Version 2) =====
-        log("8/9", "Re-running evaluation (version 2)...");
-        await workbench.navigateToEvaluate();
-        const evalResults2 = await workbench.runEval();
+        let evalResults2 = { completed: 0, total: 0 };
 
-        log("8/9", `Version 2 completed: ${evalResults2.completed}/${evalResults2.total}`);
-        result.version2.evalCompleted = evalResults2.completed;
-        result.version2.evalTotal = evalResults2.total;
-        await browserManager.screenshot("e2e-demo-07-eval-v2-complete");
+        if (versioningAvailable) {
+          log("8/9", "Re-running evaluation (version 2)...");
+          await workbench.navigateToEvaluate();
+          evalResults2 = await workbench.runEval();
+
+          log("8/9", `Version 2 completed: ${evalResults2.completed}/${evalResults2.total}`);
+          result.version2.evalCompleted = evalResults2.completed;
+          result.version2.evalTotal = evalResults2.total;
+          await browserManager.screenshot("e2e-demo-07-eval-v2-complete");
+        } else {
+          log("8/9", "Skipping version 2 evaluation (versioning unavailable)");
+        }
 
         // ===== STEP 9: Side-by-Side Comparison =====
-        log("9/9", "Capturing side-by-side comparison...");
-
         let comparisonScreenshot = "";
-        try {
-          const comparison = await workbench.captureVersionComparison(1, 2);
-          comparisonScreenshot = comparison.screenshot;
-          log("9/9", `Comparison screenshot: ${comparison.screenshot}`);
-        } catch (err) {
-          log("9/9", `Warning: Could not capture comparison: ${(err as Error).message}`);
-          comparisonScreenshot = await browserManager.screenshot("e2e-demo-08-comparison-attempted");
+
+        if (versioningAvailable) {
+          log("9/9", "Capturing side-by-side comparison...");
+          try {
+            const comparison = await workbench.captureVersionComparison(1, 2);
+            comparisonScreenshot = comparison.screenshot;
+            log("9/9", `Comparison screenshot: ${comparison.screenshot}`);
+          } catch (err) {
+            log("9/9", `Warning: Could not capture comparison: ${(err as Error).message}`);
+            comparisonScreenshot = await browserManager.screenshot("e2e-demo-08-comparison-attempted");
+          }
+        } else {
+          log("9/9", "Skipping comparison (versioning unavailable)");
+          comparisonScreenshot = "skipped";
         }
 
         result.comparisonScreenshot = comparisonScreenshot;
@@ -790,9 +851,14 @@ export function createBrowserCommand(): Command {
           console.log(`Prompt generated: Yes (${generated.variables.length} variables)`);
           console.log(`Test cases: ${count}`);
           console.log(`Version 1 eval: ${evalResults1.completed}/${evalResults1.total} completed`);
-          console.log(`Version 2 eval: ${evalResults2.completed}/${evalResults2.total} completed`);
+          if (versioningAvailable) {
+            console.log(`Version 2 eval: ${evalResults2.completed}/${evalResults2.total} completed`);
+            console.log(`Comparison: ${comparisonScreenshot}`);
+          } else {
+            console.log(`Version 2 eval: skipped (versioning unavailable)`);
+            console.log(`Comparison: skipped (versioning unavailable)`);
+          }
           console.log(`Grades assigned: ${grades.join(", ")}`);
-          console.log(`Comparison: ${comparisonScreenshot}`);
           console.log(`Artifacts: ${opts.output}/`);
           console.log("=".repeat(60));
         }

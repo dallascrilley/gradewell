@@ -211,6 +211,20 @@ export interface ApiConfig {
   gradingModel: string;
 }
 
+/**
+ * Pre-execution cost estimate for an evaluation run.
+ */
+export interface CostEstimate {
+  testCaseCount: number;
+  estimatedInputTokens: number;
+  estimatedOutputTokens: number;
+  promptCostUsd: number;
+  gradingCostUsd: number;
+  totalCostUsd: number;
+  model: string;
+  gradingModel: string;
+}
+
 // ============================================================================
 // Grader Types
 // ============================================================================

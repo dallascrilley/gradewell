@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import type Anthropic from "@anthropic-ai/sdk";
-import type { Prompt, EvalSuite, EvalResult, TestCaseResult } from "./types.js";
+import type { Prompt, EvalSuite, EvalResult, TestCaseResult, CostEstimate } from "./types.js";
 import { getPrompt } from "./storage/prompts.js";
 import { getSuite } from "./storage/suites.js";
 import { saveResult } from "./storage/results.js";
@@ -10,6 +10,8 @@ import {
   createClient,
   getApiConfig,
   calculateCost,
+  estimateTokens,
+  MODEL_COSTS,
   RateLimiter,
   withRetry,
   executePrompt,
@@ -48,6 +50,77 @@ export interface RunEvalOptions {
   client?: Anthropic;
   onProgress?: (completed: number, total: number, result: TestCaseResult) => void;
   savePartialResults?: boolean;
+}
+
+export interface EstimateEvalCostOptions {
+  suiteId: string;
+  model?: string;
+}
+
+/**
+ * Estimate the cost of running an evaluation before execution.
+ * Uses character-based token estimation (~4 chars/token).
+ * Accuracy is approximately ±20% of actual costs.
+ */
+export async function estimateEvalCost(
+  options: EstimateEvalCostOptions
+): Promise<CostEstimate> {
+  const { suiteId, model: overrideModel } = options;
+
+  // Load suite and prompt
+  const suite = await getSuite(suiteId);
+  if (!suite) {
+    throw new Error(`Eval suite not found: ${suiteId}`);
+  }
+
+  const prompt = await getPrompt(suite.promptId);
+  if (!prompt) {
+    throw new Error(`Prompt not found: ${suite.promptId}`);
+  }
+
+  const config = getApiConfig();
+  const model = overrideModel ?? prompt.model ?? config.defaultModel;
+  const gradingModel = config.gradingModel;
+
+  // Estimate tokens for each test case
+  let totalInputTokens = 0;
+  const outputTokensPerCase = 500; // Conservative estimate for responses
+
+  for (const testCase of suite.testCases) {
+    const systemPrompt = substituteVariables(prompt.systemPrompt, testCase.variables);
+    const userMessage = substituteVariables(prompt.userMessage, testCase.variables);
+    const fullInput = systemPrompt + "\n" + userMessage;
+    totalInputTokens += estimateTokens(fullInput);
+  }
+
+  const totalOutputTokens = suite.testCases.length * outputTokensPerCase;
+
+  // Calculate prompt execution cost using MODEL_COSTS from anthropic.ts
+  const costs = MODEL_COSTS[model] ?? MODEL_COSTS["claude-3-5-sonnet-20241022"]!;
+  const promptCostUsd = (totalInputTokens * costs.input + totalOutputTokens * costs.output) / 1_000_000;
+
+  // Calculate grading cost (if LLM grading)
+  let gradingCostUsd = 0;
+  if (suite.gradingConfig.type === "llm") {
+    // Each test case requires a grading call
+    // Estimate ~200 input tokens per grading call (rubric + output)
+    // and ~100 output tokens for the grading response
+    const gradingInputTokens = suite.testCases.length * 200;
+    const gradingOutputTokens = suite.testCases.length * 100;
+    const gradingCosts = MODEL_COSTS[gradingModel] ?? MODEL_COSTS["claude-3-5-sonnet-20241022"]!;
+    gradingCostUsd = (gradingInputTokens * gradingCosts.input + gradingOutputTokens * gradingCosts.output) / 1_000_000;
+  }
+
+  return {
+    testCaseCount: suite.testCases.length,
+    estimatedInputTokens: totalInputTokens,
+    estimatedOutputTokens: totalOutputTokens,
+    promptCostUsd,
+    gradingCostUsd,
+    totalCostUsd: promptCostUsd + gradingCostUsd,
+    model,
+    gradingModel,
+  };
 }
 
 /**

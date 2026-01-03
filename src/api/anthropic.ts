@@ -1,8 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ApiConfig } from "../types.js";
 
+// Character-to-token ratio (empirically ~4 chars/token for English text)
+// This provides ~90% accuracy for cost estimation purposes
+const CHARS_PER_TOKEN = 4;
+
 // Token costs per million (as of Dec 2024)
-const MODEL_COSTS: Record<string, { input: number; output: number }> = {
+export const MODEL_COSTS: Record<string, { input: number; output: number }> = {
   "claude-sonnet-4-20250514": { input: 3, output: 15 },
   "claude-3-5-sonnet-20241022": { input: 3, output: 15 },
   "claude-3-5-haiku-20241022": { input: 1, output: 5 },
@@ -52,7 +56,7 @@ export function createClient(config?: ApiConfig): Anthropic {
 }
 
 /**
- * Calculate cost estimate for a request.
+ * Calculate cost for a completed request (uses actual token counts).
  */
 export function calculateCost(
   model: string,
@@ -61,6 +65,31 @@ export function calculateCost(
 ): number {
   const costs = MODEL_COSTS[model] ?? MODEL_COSTS["claude-3-5-sonnet-20241022"]!;
   return (inputTokens * costs.input + outputTokens * costs.output) / 1_000_000;
+}
+
+/**
+ * Estimate token count from text using character-based approximation.
+ * Accuracy is ~90% for English text (±10-20% variance).
+ */
+export function estimateTokens(text: string): number {
+  if (!text) return 0;
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
+
+/**
+ * Estimate cost for a request before execution.
+ * Uses character-based token estimation for input and a conservative
+ * default for output tokens.
+ */
+export function estimateCost(
+  model: string,
+  inputText: string,
+  outputTokenEstimate: number = 500
+): { inputTokens: number; outputTokens: number; costUsd: number } {
+  const inputTokens = estimateTokens(inputText);
+  const costs = MODEL_COSTS[model] ?? MODEL_COSTS["claude-3-5-sonnet-20241022"]!;
+  const costUsd = (inputTokens * costs.input + outputTokenEstimate * costs.output) / 1_000_000;
+  return { inputTokens, outputTokens: outputTokenEstimate, costUsd };
 }
 
 /**

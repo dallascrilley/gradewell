@@ -12,7 +12,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "echo 'No linter configured' && exit 0",
-    "test": "echo 'No tests configured' && exit 0",
+    "test": "node --test --import tsx $(find src -name '*.test.ts')",
     "start": "node dist/index.js"
   },
   "dependencies": {

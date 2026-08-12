@@ -36,7 +36,7 @@ Live eval runs and LLM grading need a valid `ANTHROPIC_API_KEY`. Unit tests for 
 
 - TypeScript ESM (`"type": "module"`), Node 20+.
 - Prefer pure functions for grading logic so tests stay deterministic.
-- Do not reintroduce Puppeteer or console.example.com automation.
+- Do not reintroduce Puppeteer or browser console automation (e.g. Puppeteer against console UIs).
 - Never commit secrets, `.env`, session cookies, or API keys.
 
 ## Reporting issues

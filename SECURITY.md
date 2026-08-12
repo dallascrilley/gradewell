@@ -8,7 +8,7 @@ Security fixes are applied to the latest `main` branch. There is no long-term su
 
 Please **do not** open a public GitHub issue for security problems.
 
-Email **user@example.com** with:
+Email **dallas@dallascrilley.com** with:
 
 - A description of the issue and its impact
 - Steps to reproduce or a proof of concept

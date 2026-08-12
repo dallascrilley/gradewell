@@ -22,7 +22,7 @@ export function getApiConfig(): ApiConfig {
   if (!apiKey) {
     throw new Error(
       "ANTHROPIC_API_KEY environment variable is required.\n" +
-        "Get your key at: https://console.example.com/settings/keys"
+        "Get your key at: https://console.anthropic.com/settings/keys"
     );
   }
 

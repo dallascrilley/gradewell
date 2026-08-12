@@ -6,6 +6,11 @@ Gradewell is a TypeScript CLI and library for defining prompts, test cases, and 
 
 > Public release ships the **API-side eval framework only**. Console / Puppeteer automation is not included.
 
+
+## Provenance
+
+Gradewell is original TypeScript CLI/library work for API-side Claude prompt evaluation. It is not a wrapper around the Claude Console eval UI. Optional design notes under [`docs/references/`](docs/references/) are attributed third-party article snapshots, not product docs.
+
 ## Install
 
 ```bash
@@ -178,6 +183,8 @@ pnpm test
 ```
 
 CI runs typecheck and unit tests on push/PR. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
+
+See also [docs/](docs/README.md).
 
 ## License
 

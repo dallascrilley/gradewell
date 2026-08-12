@@ -1,137 +1,70 @@
-# Anthropic Workbench Evaluation Framework
+# Gradewell
 
-TypeScript framework for prompt evaluation with Anthropic Claude API.
+Score and compare Claude prompts with repeatable, API-side eval suites.
 
-## Setup
+Gradewell is a TypeScript CLI and library for defining prompts, test cases, and graders, then running them against the Anthropic Messages API. Results are versioned, comparable across prompt revisions, and exportable.
+
+> Public release ships the **API-side eval framework only**. Console / Puppeteer automation is not included.
+
+## Install
 
 ```bash
 pnpm install
-cp .env.example .env  # Add your ANTHROPIC_API_KEY
+cp .env.example .env   # set ANTHROPIC_API_KEY
 pnpm build
 ```
 
-## CLI Usage
-
-All commands support `--json` for machine-readable output.
-Installed binary name: `eval-cli`. For local development, run via `pnpm dev -- <command>` or `pnpm start -- <command>`.
-
-### Prompts
+Requires Node.js 20+. Binary name after build/install: `gradewell`. For local development:
 
 ```bash
-# Create a prompt with variables (use {{variable}} syntax)
-eval-cli prompt create \
+pnpm dev -- <command>
+# or
+pnpm start -- <command>
+```
+
+## Quickstart (API-side eval)
+
+### 1. Create a prompt
+
+Variables use `{{name}}` syntax.
+
+```bash
+gradewell prompt create \
   -n "Customer Support" \
-  -s "You are a helpful customer support agent for {{company}}." \
+  -s "You are a helpful support agent for {{company}}." \
   -m "Customer: {{question}}"
-
-# List all prompts
-eval-cli prompt list
-
-# Show prompt details
-eval-cli prompt show <prompt-id>
-
-# Update prompt (auto-increments version)
-eval-cli prompt update <prompt-id> -s "New system prompt"
-
-# Delete prompt
-eval-cli prompt delete <prompt-id>
 ```
 
-### Test Cases
+Note the prompt id from the output.
+
+### 2. Create an eval suite
 
 ```bash
-# Generate test cases with Claude
-eval-cli testcase generate \
+gradewell eval create \
   -p <prompt-id> \
-  -d "Generate edge cases for customer complaints" \
-  -c 10 \
-  -s "Customer Support Eval"
-
-# Add test cases from JSON file
-eval-cli testcase add -s <suite-id> -f testcases.json
-
-# List test cases in a suite
-eval-cli testcase list -s <suite-id>
-
-# Remove a test case
-eval-cli testcase remove -s <suite-id> -t <testcase-id>
+  -n "Support smoke suite" \
+  --grading string_match
 ```
 
-### Evaluations
+Or use LLM grading with a rubric:
 
 ```bash
-# Create an eval suite
-eval-cli eval create \
+gradewell eval create \
   -p <prompt-id> \
-  -n "My Eval Suite" \
+  -n "Support quality suite" \
   --grading llm \
-  --rubric "Evaluate for helpfulness and accuracy"
-
-# Run an evaluation
-eval-cli eval run <suite-id>
-
-# Run with specific model
-eval-cli eval run <suite-id> --model claude-3-5-haiku-20241022
-
-# Compare results across prompt versions
-eval-cli eval compare <suite-id> -v 1,2,3
-
-# List all eval suites
-eval-cli eval list
-
-# Show suite details
-eval-cli eval show <suite-id>
+  --rubric "Helpful, accurate, and concise. Mentions company policy when relevant."
 ```
 
-### Results
+### 3. Add test cases
+
+From a JSON file:
 
 ```bash
-# List all results for a suite
-eval-cli results list -s <suite-id>
-
-# Show detailed result
-eval-cli results show <result-id> -s <suite-id>
-
-# Export results as CSV
-eval-cli results export -s <suite-id> -o results.csv
+gradewell testcase add -s <suite-id> -f testcases.json
 ```
 
-### Browser Automation (Workbench UI)
-
-Browser commands automate the Workbench UI for features not available via API.
-
-```bash
-# Log in to Anthropic Console (opens browser for manual login)
-eval-cli browser login
-
-# Check login status
-eval-cli browser status
-
-# Generate a prompt using Workbench's Claude-powered generator
-eval-cli browser generate-prompt \
-  -d "Create a customer support prompt for handling refund requests" \
-  -n "Refund Handler"
-
-# Sync local test cases to Workbench
-eval-cli browser sync-eval -s <suite-id>
-
-# Run evaluation in Workbench UI
-eval-cli browser run-eval -s <suite-id>
-
-# Generate test cases using Workbench
-eval-cli browser generate-testcases -s <suite-id> -c 10
-
-# Export results from Workbench
-eval-cli browser export -o results.csv
-
-# Compare prompt versions in Workbench
-eval-cli browser compare -v 1,2,3
-
-# Log out and clear session
-eval-cli browser logout
-```
-
-## Test Case JSON Format
+`testcases.json` shape:
 
 ```json
 {
@@ -141,48 +74,85 @@ eval-cli browser logout
         "company": "Acme Corp",
         "question": "How do I return an item?"
       },
-      "expectedOutput": "return policy",
-      "gradingCriteria": "Response should mention the 30-day return window"
+      "expectedOutput": "30-day return window",
+      "gradingCriteria": "Mentions the return window and next steps"
     }
   ]
 }
 ```
 
-## Grading Types
+Or generate candidates with Claude (uses the API):
 
-- `exact_match`: Output must exactly match expectedOutput
-- `string_match`: Check for required/forbidden substrings
-- `regex`: Match against regex patterns
-- `llm`: Claude-based grading with rubric (default)
-- `composite`: Combine multiple grading strategies
+```bash
+gradewell testcase generate \
+  -p <prompt-id> \
+  -d "Edge cases for refund and shipping complaints" \
+  -c 10 \
+  -s "Support smoke suite"
+```
 
-## Environment Variables
+### 4. Run the suite
+
+```bash
+# Optional: estimate cost without calling the model
+gradewell eval run <suite-id> --dry-run
+
+gradewell eval run <suite-id>
+gradewell eval run <suite-id> --model claude-3-5-haiku-20241022
+```
+
+### 5. Inspect and compare
+
+```bash
+gradewell results list -s <suite-id>
+gradewell results show <result-id> -s <suite-id>
+gradewell results export -s <suite-id> -o results.csv
+
+# After editing the prompt (new version), re-run and compare
+gradewell eval compare <suite-id> -v 1,2
+```
+
+All commands accept `--json` for machine-readable output.
+
+## Grading types
+
+| Type | Behavior |
+|------|----------|
+| `exact_match` | Trimmed output must equal `expectedOutput` |
+| `string_match` | Required / forbidden substrings (case-insensitive) |
+| `regex` | Match `pattern` (optional `flags`) |
+| `llm` | Claude grades against a rubric (default when creating suites with `--grading llm`) |
+| `composite` | Combine graders with `and` / `or` logic and optional weights |
+
+Deterministic graders (`exact_match`, `string_match`, `regex`, and composites of those) need no API key. LLM grading and suite execution against Claude do.
+
+## Environment
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `ANTHROPIC_API_KEY` | Required. Your API key | - |
+| `ANTHROPIC_API_KEY` | Required for live API calls | — |
 | `DEFAULT_MODEL` | Default model for prompts | `claude-sonnet-4-20250514` |
 | `GRADING_MODEL` | Model for LLM grading | `claude-3-5-sonnet-20241022` |
-| `MAX_CONCURRENT_REQUESTS` | Rate limit | `5` |
+| `MAX_CONCURRENT_REQUESTS` | Concurrent API calls | `5` |
 
-## File Structure
+## Data layout
 
 ```
 evals/
   prompts/{id}.json    # Prompt definitions
   suites/{id}.json     # Eval suite configurations
 results/
-  {suite-id}/          # Results per suite
+  {suite-id}/
     {timestamp}.json   # Individual run results
 ```
 
-## Programmatic Usage
+## Programmatic usage
 
 ```typescript
-import { createPrompt, updatePrompt } from "./prompts/index.js";
+import { createPrompt } from "./prompts/index.js";
 import { runEval } from "./eval-runner.js";
+import { gradeOutput } from "./graders/index.js";
 
-// Create a prompt
 const prompt = await createPrompt({
   name: "My Prompt",
   systemPrompt: "You are {{role}}.",
@@ -190,7 +160,6 @@ const prompt = await createPrompt({
   model: "claude-sonnet-4-20250514",
 });
 
-// Run evaluation
 const result = await runEval({
   suiteId: "my-suite",
   onProgress: (completed, total, tcResult) => {
@@ -200,3 +169,16 @@ const result = await runEval({
 
 console.log(`Pass rate: ${result.summary.passed}/${result.summary.total}`);
 ```
+
+## Development
+
+```bash
+pnpm typecheck
+pnpm test
+```
+
+CI runs typecheck and unit tests on push/PR. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

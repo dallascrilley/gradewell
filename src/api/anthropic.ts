@@ -50,6 +50,15 @@ export function getApiConfig(): ApiConfig {
 /**
  * Create an Anthropic client.
  */
+
+/** Model defaults only — safe for dry-run / cost estimate without a key. */
+export function getModelConfig(): Pick<ApiConfig, "defaultModel" | "gradingModel"> {
+  return {
+    defaultModel: process.env["DEFAULT_MODEL"] || "claude-sonnet-4-20250514",
+    gradingModel: process.env["GRADING_MODEL"] || "claude-sonnet-4-20250514",
+  };
+}
+
 export function createClient(config?: ApiConfig): Anthropic {
   const conf = config ?? getApiConfig();
   return new Anthropic({ apiKey: conf.apiKey });

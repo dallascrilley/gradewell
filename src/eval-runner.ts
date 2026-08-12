@@ -9,6 +9,7 @@ import { gradeOutput } from "./graders/index.js";
 import {
   createClient,
   getApiConfig,
+  getModelConfig,
   calculateCost,
   estimateTokens,
   MODEL_COSTS,
@@ -78,7 +79,7 @@ export async function estimateEvalCost(
     throw new Error(`Prompt not found: ${suite.promptId}`);
   }
 
-  const config = getApiConfig();
+  const config = getModelConfig();
   const model = overrideModel ?? prompt.model ?? config.defaultModel;
   const gradingModel = config.gradingModel;
 
